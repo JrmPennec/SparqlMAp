@@ -199,12 +199,17 @@ async function chargerCouche(c, essai = 1) {
         evenement: r.evenement && r.evenement.value,
         idBnF: r.idBnF && r.idBnF.value,
       };
-      // Le point : un disque plein avec un large contour transparent qui fait un halo
-      p.marqueur = L.circleMarker([p.lat, p.lon], {
-        radius: 3.5, weight: 4, color: c.couleur, opacity: .22, fillColor: c.couleur, fillOpacity: .95,
-      })
-        .bindTooltip(`${echapper(p.titre)} · ${texteAnnee(p.annee)}`, { direction: 'top', offset: [0, -6] })
-        .on('click', () => choisir(p));
+      // Lieu imprécis : Wikidata donne seulement « France » comme lieu,
+      // le point tombe alors au centre du pays (longitude 2, latitude 47).
+      p.lieuImprecis = p.lon === 2 && p.lat === 47;
+      // Le point : un disque plein avec un large contour transparent qui fait un halo.
+      // Si le lieu est imprécis, on dessine un anneau creux.
+      p.marqueur = L.circleMarker([p.lat, p.lon], p.lieuImprecis
+        ? { radius: 5, weight: 2, color: c.couleur, opacity: .95, fillColor: c.couleur, fillOpacity: 0 }
+        : { radius: 3.5, weight: 4, color: c.couleur, opacity: .22, fillColor: c.couleur, fillOpacity: .95 })
+        // Infobulle calculée au survol : « N événements ici » si le point est partagé
+        .bindTooltip(() => texteInfobulle(p), { direction: 'top', offset: [0, -6] })
+        .on('click', () => clicSurPoint(p));
       c.points.push(p);
     }
     c.etat = 'ok';
@@ -214,8 +219,48 @@ async function chargerCouche(c, essai = 1) {
     if (essai === 1) { await new Promise(r => setTimeout(r, 2500)); return chargerCouche(c, 2); }
     c.etat = 'erreur';
   }
+  regrouperParLieu();
   ajusterDomaine();
   rafraichir();
+}
+
+// ---------------------------------------------------------------------
+// Points superposés : plusieurs événements ont exactement les mêmes
+// coordonnées (souvent le lieu « Paris » ou « France »). On les regroupe
+// pour pouvoir tous les proposer au clic.
+// ---------------------------------------------------------------------
+
+function regrouperParLieu() {
+  const groupes = new Map();
+  for (const c of COUCHES) for (const p of c.points) {
+    const cle = p.lat + ',' + p.lon;
+    if (!groupes.has(cle)) groupes.set(cle, []);
+    groupes.get(cle).push(p);
+    p.groupe = groupes.get(cle);   // tous les événements du même lieu
+  }
+}
+
+// Un événement est visible si sa couche est cochée et son année dans la période
+function estVisible(p) {
+  return p.couche.actif && p.annee >= debut && p.annee <= fin;
+}
+
+// Événements visibles au même endroit que p (p compris), du plus ancien au plus récent
+function visiblesIci(p) {
+  return p.groupe.filter(estVisible).sort((a, b) => a.annee - b.annee);
+}
+
+function texteInfobulle(p) {
+  const ici = visiblesIci(p);
+  if (ici.length > 1) return `${ici.length} événements ici`;
+  return `${echapper(p.titre)} · ${texteAnnee(p.annee)}`;
+}
+
+// Clic sur un point : la fiche de l'événement, ou la liste s'il y en a plusieurs ici
+function clicSurPoint(p) {
+  const ici = visiblesIci(p);
+  if (ici.length > 1) afficherListeLieu(ici);
+  else choisir(p);
 }
 
 // Les 6 couches sont demandées en même temps
@@ -454,11 +499,38 @@ boutonLecture.onclick = () => {
 const fiche = document.getElementById('fiche');
 let selection = null;   // sert à ignorer les réponses arrivées après un autre clic
 
+// Liste des événements visibles à un même endroit
+function afficherListeLieu(ici) {
+  selection = null;
+  const lieu = ici[0];
+  anneau.setLatLng([lieu.lat, lieu.lon]).addTo(carte);
+  fiche.innerHTML = `
+    <div class="entete"><span>Focus</span><button id="fermer" type="button" aria-label="Fermer la fiche">×</button></div>
+    <div class="corps">
+      <h3>${ici.length} événements à cet endroit</h3>
+      ${lieu.lieuImprecis ? '<div class="imprecis">Lieu imprécis : la France entière</div>' : ''}
+      <ul class="listeLieu">
+        ${ici.map((p, i) => `<li><button type="button" data-i="${i}">
+          <span class="pastille" style="background:${p.couche.couleur}"></span>
+          <span class="titreSugg">${echapper(p.titre)}</span>
+          <span class="anneeSugg">${texteAnnee(p.annee)}</span></button></li>`).join('')}
+      </ul>
+    </div>`;
+  fiche.classList.add('ouverte');
+  document.getElementById('fermer').onclick = fermerFiche;
+  fiche.querySelectorAll('.listeLieu button').forEach(b => b.onclick = () => choisir(ici[+b.dataset.i]));
+}
+
+// Fiche d'un événement précis. On sélectionne l'objet de l'événement lui-même
+// (donc son identifiant Wikidata), jamais un point retrouvé par sa position.
 function choisir(p) {
   selection = p;
   anneau.setLatLng([p.lat, p.lon]).addTo(carte);
+  // Le marqueur choisi passe au premier plan, devant ceux qui sont au même endroit
+  if (carte.hasLayer(p.marqueur)) p.marqueur.bringToFront();
   const c = p.couche;
   const anglais = p.lien && p.lien.includes('en.wikipedia');
+  const ici = visiblesIci(p);
   fiche.innerHTML = `
     <div class="entete"><span>Focus</span><button id="fermer" type="button" aria-label="Fermer la fiche">×</button></div>
     ${p.image ? `<img class="gravure" src="${echapper(p.image)}" alt="">` : ''}
@@ -466,6 +538,8 @@ function choisir(p) {
       <span class="etiquette" style="--c:${c.couleur}">${pictogramme(c)} ${c.nom}</span>
       <h3>${echapper(p.titre)}</h3>
       <div class="annee">${texteAnnee(p.annee)} · ${texteSiecle(siecleDe(p.annee))} siècle</div>
+      ${p.lieuImprecis ? '<div class="imprecis">Lieu imprécis : la France entière</div>' : ''}
+      ${ici.length > 1 ? `<button type="button" class="retourLieu" id="retourLieu">↩ ${ici.length} événements à cet endroit</button>` : ''}
       <p class="resume" id="resume"></p>
       <div class="liens">
         ${p.lien ? `<a href="${echapper(p.lien)}" target="_blank" rel="noopener">Wikipédia${anglais ? ' (anglais)' : ''} ↗</a>` : ''}
@@ -475,6 +549,7 @@ function choisir(p) {
     </div>`;
   fiche.classList.add('ouverte');
   document.getElementById('fermer').onclick = fermerFiche;
+  if (ici.length > 1) document.getElementById('retourLieu').onclick = () => afficherListeLieu(ici);
   chargerResume(p);
   chargerOuvragesBnF(p);
 }
