@@ -78,6 +78,13 @@ function texteSiecle(n) {
   return n > 0 ? romain(n) + (n === 1 ? 'er' : 'e') : romain(-n) + (n === -1 ? 'er' : 'e') + ' av.';
 }
 
+// Lit un fichier de requête du dossier requetes/ (erreur claire si le fichier manque)
+async function lireFichier(chemin) {
+  const reponse = await fetch(chemin);
+  if (!reponse.ok) throw new Error(`Fichier ${chemin} introuvable (${reponse.status})`);
+  return reponse.text();
+}
+
 // Envoie une requête SPARQL en POST (les requêtes sont trop longues pour une URL)
 async function sparql(pointAcces, requete) {
   const reponse = await fetch(pointAcces, {
@@ -201,7 +208,7 @@ async function chargerCouche(c, essai = 1) {
   afficherEtatCouche(c);
   try {
     // 1. lire le fichier .rq ; 2. l'envoyer à Wikidata
-    const requete = await (await fetch(c.fichier)).text();
+    const requete = await lireFichier(c.fichier);
     const lignes = await sparql(WIKIDATA, requete);
 
     // 3. transformer chaque ligne de résultat en point
@@ -254,12 +261,38 @@ async function chargerCouche(c, essai = 1) {
 
 function regrouperParLieu() {
   const groupes = new Map();
+  const parEvenement = new Map();
   for (const c of COUCHES) for (const p of c.points) {
     const cle = p.lat + ',' + p.lon;
     if (!groupes.has(cle)) groupes.set(cle, []);
     groupes.get(cle).push(p);
     p.groupe = groupes.get(cle);   // tous les événements du même lieu
+    // Un même événement (même identifiant Wikidata) peut être dans deux couches,
+    // par exemple un siège qui est aussi un massacre : p.memes relie ses copies.
+    const id = p.evenement || p;
+    if (!parEvenement.has(id)) parEvenement.set(id, []);
+    parEvenement.get(id).push(p);
+    p.memes = parEvenement.get(id);
   }
+}
+
+// Garde un seul exemplaire de chaque événement (le premier rencontré)
+function sansDoublons(points) {
+  const vus = new Set();
+  return points.filter(p => {
+    const id = p.evenement || p;
+    if (vus.has(id)) return false;
+    vus.add(id);
+    return true;
+  });
+}
+
+// Couches visibles d'un événement (une ou deux) : pour les pastilles de couleur
+function couchesVisibles(p) {
+  return p.memes.filter(estVisible).map(m => m.couche);
+}
+function pastilles(p) {
+  return couchesVisibles(p).map(c => `<span class="pastille" style="background:${c.couleur};color:${c.couleur}" title="${c.nom}"></span>`).join('');
 }
 
 // Un événement est visible si sa couche est cochée et son année dans la période
@@ -267,9 +300,10 @@ function estVisible(p) {
   return p.couche.actif && p.annee >= debut && p.annee <= fin;
 }
 
-// Événements visibles au même endroit que p (p compris), du plus ancien au plus récent
+// Événements visibles au même endroit que p (p compris), chacun une seule fois,
+// du plus ancien au plus récent
 function visiblesIci(p) {
-  return p.groupe.filter(estVisible).sort((a, b) => a.annee - b.annee);
+  return sansDoublons(p.groupe.filter(estVisible)).sort((a, b) => a.annee - b.annee);
 }
 
 function texteInfobulle(p) {
@@ -284,9 +318,6 @@ function clicSurPoint(p) {
   if (ici.length > 1) afficherListeLieu(ici);
   else choisir(p);
 }
-
-// Les 6 couches sont demandées en même temps
-COUCHES.forEach(c => chargerCouche(c));
 
 // =====================================================================
 // Période choisie et mise à jour de l'affichage
@@ -309,20 +340,20 @@ function ajusterDomaine() {
 
 // Affiche les points de la période et des couches actives, puis redessine la frise
 function rafraichir() {
-  let total = 0;
+  const visibles = new Set();   // identifiants des événements affichés (sans doublons)
   for (const c of COUCHES) {
     let nbPeriode = 0;
     for (const p of c.points) {
       const dansPeriode = p.annee >= debut && p.annee <= fin;
       if (dansPeriode) nbPeriode++;
       const visible = c.actif && dansPeriode;
+      if (visible) visibles.add(p.evenement || p);
       if (visible && !carte.hasLayer(p.marqueur)) p.marqueur.addTo(carte);
       if (!visible && carte.hasLayer(p.marqueur)) carte.removeLayer(p.marqueur);
     }
-    if (c.actif) total += nbPeriode;
     afficherEtatCouche(c, nbPeriode);
   }
-  document.getElementById('nbAffiches').textContent = total;
+  document.getElementById('nbAffiches').textContent = visibles.size;
   document.getElementById('periodeTexte').textContent = toutesEpoques
     ? 'Toutes les époques'
     : `« ${texteAnnee(debut)} – ${texteAnnee(fin)} »`;
@@ -400,10 +431,12 @@ function dessinerFrise() {
 
   // Comptage : nombre d'événements par siècle et par couche active
   const compte = new Map();
+  const distincts = new Map();   // siècle -> identifiants des événements (sans doublons)
   for (const c of COUCHES) if (c.actif) for (const p of c.points) {
     const n = siecleDe(p.annee);
-    if (!compte.has(n)) compte.set(n, {});
+    if (!compte.has(n)) { compte.set(n, {}); distincts.set(n, new Set()); }
     compte.get(n)[c.id] = (compte.get(n)[c.id] || 0) + 1;
+    distincts.get(n).add(p.evenement || p);
   }
   let max = 1;
   for (const parCouche of compte.values()) max = Math.max(max, Object.values(parCouche).reduce((a, b) => a + b, 0));
@@ -424,7 +457,7 @@ function dessinerFrise() {
         fill: c.couleur, opacity: dedans ? .95 : .22 }, g);
       y = y2;
     }
-    const totalSiecle = Object.values(parCouche).reduce((a, b) => a + b, 0);
+    const totalSiecle = distincts.has(n) ? distincts.get(n).size : 0;
     const bulle = ajouter('title', {}, ajouter('rect', { x, y: 0, width: largeur, height: bas, fill: 'transparent' }, g));
     bulle.textContent = `${texteSiecle(n)} siècle : ${totalSiecle} événement${totalSiecle > 1 ? 's' : ''}`;
     // Graduation et nom du siècle (un sur deux, ou moins, si la place manque)
@@ -478,7 +511,7 @@ svg.addEventListener('pointerup', e => {
 
 // Raccourcis de périodes
 const PERIODES = [
-  ['Antiquité', -800, 476], ['Moyen Âge', 476, 1492], ['Époque moderne', 1492, 1789],
+  ['Antiquité', -799, 476]   /* -799 = 800 av. J.-C. (pas d'an 0) */, ['Moyen Âge', 476, 1492], ['Époque moderne', 1492, 1789],
   ['Révolution et Empire', 1789, 1815], ['XIXe', 1815, 1914], ['Guerres mondiales', 1914, 1945], ['Depuis 1945', 1945, 2100],
 ];
 const zonePeriodes = document.getElementById('periodes');
@@ -533,7 +566,7 @@ function afficherListeLieu(ici) {
       ${lieu.lieuImprecis ? '<div class="imprecis">Lieu imprécis : la France entière</div>' : ''}
       <ul class="listeLieu">
         ${ici.map((p, i) => `<li><button type="button" data-i="${i}">
-          <span class="pastille" style="background:${p.couche.couleur}"></span>
+          <span class="pastilles">${pastilles(p)}</span>
           <span class="titreSugg">${echapper(p.titre)}</span>
           <span class="anneeSugg">${texteAnnee(p.annee)}</span></button></li>`).join('')}
       </ul>
@@ -557,7 +590,7 @@ function choisir(p) {
     <div class="entete"><span>Focus</span><button id="fermer" type="button" aria-label="Fermer la fiche">×</button></div>
     ${p.image ? `<img class="gravure" src="${echapper(p.image)}" alt="">` : ''}
     <div class="corps">
-      <span class="etiquette" style="--c:${c.couleur}">${pictogramme(c)} ${c.nom}</span>
+      ${[...new Set(p.memes.map(m => m.couche))].map(k => `<span class="etiquette" style="--c:${k.couleur}">${pictogramme(k)} ${k.nom}</span>`).join(' ')}
       <h3>${echapper(p.titre)}</h3>
       <div class="annee">${texteAnnee(p.annee)} · ${texteSiecle(siecleDe(p.annee))} siècle</div>
       ${p.lieuImprecis ? '<div class="imprecis">Lieu imprécis : la France entière</div>' : ''}
@@ -598,9 +631,17 @@ async function chargerResume(p) {
   } catch (e) { /* pas de résumé : la fiche reste utilisable */ }
 }
 
-// Ouvrages de la BnF : on reprend la requête 08_bnf_ouvrages.rq
-// et on remplace l'URI d'exemple (bataille d'Auray) par celle de l'événement.
+// Ouvrages de la BnF : on reprend les requêtes 08_bnf_ouvrages.rq (8 titres au plus)
+// et 09_bnf_nombre_ouvrages.rq (le total), en remplaçant l'URI d'exemple
+// (bataille d'Auray) par celle de l'événement. Les deux fichiers sont lus une seule fois.
 const URI_EXEMPLE = '<http://data.bnf.fr/ark:/12148/cb16647574g>';
+const NB_OUVRAGES = 8;
+let modelesBnF = null;
+function lireModelesBnF() {
+  if (!modelesBnF) modelesBnF = Promise.all([lireFichier('requetes/08_bnf_ouvrages.rq'), lireFichier('requetes/09_bnf_nombre_ouvrages.rq')])
+    .catch(e => { modelesBnF = null; throw e; });   // en cas d'échec, on réessaiera au prochain clic
+  return modelesBnF;
+}
 async function chargerOuvragesBnF(p) {
   const zone = document.getElementById('bnf');
   if (!p.idBnF) {
@@ -610,18 +651,22 @@ async function chargerOuvragesBnF(p) {
   const uri = 'http://data.bnf.fr/ark:/12148/cb' + p.idBnF;
   zone.innerHTML = '<h4>Ouvrages à la BnF</h4><span class="discret">Recherche dans data.bnf.fr…</span>';
   try {
-    const modele = await (await fetch('requetes/08_bnf_ouvrages.rq')).text();
-    const lignes = await sparql(BNF, modele.replace(URI_EXEMPLE, `<${uri}>`));
+    const [modeleTitres, modeleNombre] = await lireModelesBnF();
+    const [lignes, nombre] = await Promise.all([
+      sparql(BNF, modeleTitres.replace(URI_EXEMPLE, `<${uri}>`)),
+      sparql(BNF, modeleNombre.replace(URI_EXEMPLE, `<${uri}>`)),
+    ]);
     if (selection !== p) return;
+    const total = nombre.length ? +nombre[0].nombre.value : lignes.length;
     if (!lignes.length) {
       zone.innerHTML = `<h4>Ouvrages à la BnF</h4><span class="discret">Aucun ouvrage trouvé.</span>
         <a href="${uri}" target="_blank" rel="noopener">Notice data.bnf.fr ↗</a>`;
       return;
     }
-    const premiers = lignes.slice(0, 8).map(l =>
+    const premiers = lignes.slice(0, NB_OUVRAGES).map(l =>
       `<li><a href="${echapper(l.lien ? l.lien.value : uri)}" target="_blank" rel="noopener">${echapper(l.titre.value)}</a>${l.date ? ` <span class="discret">(${echapper(l.date.value)})</span>` : ''}</li>`).join('');
-    zone.innerHTML = `<h4>Ouvrages à la BnF · ${lignes.length}</h4><ul>${premiers}</ul>
-      ${lignes.length > 8 ? `<a href="${uri}" target="_blank" rel="noopener">Voir tout sur data.bnf.fr ↗</a>` : ''}`;
+    zone.innerHTML = `<h4>Ouvrages à la BnF · ${total}</h4><ul>${premiers}</ul>
+      ${total > NB_OUVRAGES ? `<a href="${uri}" target="_blank" rel="noopener">Voir tout sur data.bnf.fr ↗</a>` : ''}`;
   } catch (e) {
     if (selection !== p) return;
     zone.innerHTML = `<h4>Ouvrages à la BnF</h4><span class="discret">data.bnf.fr ne répond pas.</span>
@@ -668,7 +713,7 @@ function mettreAJourSuggestions() {
   // On garde les titres qui contiennent le texte tapé ;
   // ceux où un mot commence par ce texte passent en premier.
   const trouves = [];
-  for (const p of evenementsVisibles()) {
+  for (const p of sansDoublons(evenementsVisibles())) {
     const titre = normaliser(p.titre);
     const position = titre.indexOf(recherche);
     if (position < 0) continue;
@@ -684,7 +729,7 @@ function mettreAJourSuggestions() {
   } else {
     zoneSuggestions.innerHTML = suggestions.map((p, i) => `
       <li role="option" id="sugg-${i}" data-i="${i}" aria-selected="${i === indexActif}">
-        <span class="pastille" style="background:${p.couche.couleur};color:${p.couche.couleur}"></span>
+        <span class="pastilles">${pastilles(p)}</span>
         <span class="titreSugg">${surligner(p.titre, recherche)}</span>
         <span class="anneeSugg">${texteAnnee(p.annee)}</span>
       </li>`).join('')
@@ -741,3 +786,5 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('#recherch
 
 window.addEventListener('resize', dessinerFrise);
 rafraichir();
+// Les 6 couches sont demandées en même temps, une fois tout le reste en place
+COUCHES.forEach(c => chargerCouche(c));

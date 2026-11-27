@@ -15,3 +15,4 @@ SELECT ?titre ?date ?lien WHERE {
                    "https://catalogue.bnf.fr/$1")) AS ?lien)
 }
 ORDER BY DESC(?date)
+LIMIT 8   # la fiche n'affiche que 8 titres ; le total vient de 09_bnf_nombre_ouvrages.rq

@@ -1,0 +1,13 @@
+# Nombre d'ouvrages de la BnF dont le sujet est un événement donné
+# Point d'accès : https://data.bnf.fr/sparql
+# Complète 08_bnf_ouvrages.rq, qui ne renvoie que 8 titres : ici on compte tout.
+# Exemple : la bataille d'Auray (1364), identifiant BnF 16647574g.
+# Pour un autre événement, remplacer l'URI par son ?arkBnF
+# (obtenu avec 07_evenements_avec_bnf.rq).
+PREFIX dcterms: <http://purl.org/dc/terms/>
+
+SELECT (COUNT(*) AS ?nombre) WHERE {
+  # Même condition que dans 08_bnf_ouvrages.rq
+  ?oeuvre dcterms:subject <http://data.bnf.fr/ark:/12148/cb16647574g> ;
+          dcterms:title ?titre .
+}

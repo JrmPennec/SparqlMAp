@@ -61,6 +61,9 @@ header p { margin: 4px 0 6px; font-size: .78rem; color: var(--ivoire-doux); }
 #suggestions li.plus { cursor: default; color: var(--ivoire-doux); font-size: .74rem; justify-content: center; }
 #suggestions li.plus:hover { background: none; }
 
+.pastilles { display: inline-flex; gap: 3px; flex: none; }
+.pastilles .pastille { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
+
 /* Couches */
 #couches { position: fixed; left: 16px; bottom: 182px; z-index: 1000; width: 270px; padding: 8px; }
 #replierCouches { display: none; }
