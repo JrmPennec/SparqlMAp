@@ -32,7 +32,6 @@
     .leaflet-tooltip-top:before { border-top-color: var(--verre-bord); }
     path.point { filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 2px currentColor); cursor: pointer; }
     #vignette { position: fixed; inset: 0; pointer-events: none; z-index: 400; background: radial-gradient(ellipse at center, transparent 55%, rgba(8,12,16,.65) 100%); }
-    #rose { position: fixed; right: 360px; bottom: 175px; width: 150px; opacity: .22; pointer-events: none; z-index: 401; }
 
     .verre { background: var(--verre); border: 1px solid var(--verre-bord); border-radius: 14px; backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 12px 40px rgba(0,0,0,.45); }
 
@@ -90,21 +89,12 @@
       header { right: 16px; max-width: none; }
       #couches { display: none; }
       #fiche { left: 16px; width: auto; top: auto; bottom: 200px; max-height: 45vh; }
-      #rose { display: none; }
     }
   </style>
 </head>
 <body>
   <div id="carte"></div>
   <div id="vignette"></div>
-  <svg id="rose" viewBox="-100 -100 200 200" aria-hidden="true">
-    <g fill="none" stroke="#EAE5D9" stroke-width="1">
-      <circle r="92"/><circle r="70"/><circle r="30"/>
-      <path d="M0-98 12-12 98 0 12 12 0 98-12 12-98 0-12-12Z" fill="rgba(234,229,217,.25)"/>
-      <path d="M-62-62-8 0-62 62 0 8 62 62 8 0 62-62 0-8Z"/>
-    </g>
-    <text y="-75" text-anchor="middle" fill="#EAE5D9" font-family="Cinzel" font-size="16">N</text>
-  </svg>
 
   <header class="verre">
     <h1>Événements historiques en France</h1>

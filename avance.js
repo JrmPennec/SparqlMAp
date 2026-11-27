@@ -95,9 +95,16 @@ async function sparql(pointAcces, requete) {
 
 const carte = L.map('carte', { zoomControl: false, preferCanvas: true }).setView([46.5, 2.6], 6);
 L.control.zoom({ position: 'topright' }).addTo(carte);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 18,
-  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Données <a href="https://www.wikidata.org">Wikidata</a>, <a href="https://data.bnf.fr">BnF</a>',
+// Fond de carte : « gris foncé » d'Esri (sans clé). Il n'a ni relief ni végétation,
+// donc le fond reste uni à tous les niveaux de zoom ; frontières, côtes, routes
+// et limites administratives restent visibles. Une seconde couche ajoute les noms.
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+L.tileLayer(ESRI + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 18, maxNativeZoom: 16,
+  attribution: 'Fond Esri, HERE, Garmin, © contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Données <a href="https://www.wikidata.org">Wikidata</a>, <a href="https://data.bnf.fr">BnF</a>',
+}).addTo(carte);
+L.tileLayer(ESRI + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 18, maxNativeZoom: 16,
 }).addTo(carte);
 
 // Lignes de latitude et de longitude, discrètes
@@ -108,22 +115,6 @@ for (let lon = -12; lon <= 16; lon += 2)
 
 // Anneau ambre autour du point sélectionné
 const anneau = L.circleMarker([0, 0], { radius: 10, color: AMBRE, weight: 2.5, fill: false, interactive: false });
-
-// Lignes de rhumb dorées qui partent de la rose des vents (simple décor)
-function dessinerRhumbs() {
-  const svg = document.getElementById('rhumbs');
-  const rose = document.getElementById('rose').getBoundingClientRect();
-  const cx = rose.left + rose.width / 2, cy = rose.top + rose.height / 2;
-  const longueur = Math.hypot(innerWidth, innerHeight);
-  let traits = '';
-  for (let i = 0; i < 32; i++) {
-    const angle = i * Math.PI / 16;
-    const principal = i % 4 === 0;
-    traits += `<line x1="${cx}" y1="${cy}" x2="${cx + Math.cos(angle) * longueur}" y2="${cy + Math.sin(angle) * longueur}"
-      stroke="#D4AF37" stroke-width="${principal ? .9 : .6}" stroke-opacity="${principal ? .2 : .1}"/>`;
-  }
-  svg.innerHTML = traits;
-}
 
 // =====================================================================
 // Panneau des couches
@@ -717,6 +708,5 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('#recherch
 // Démarrage
 // =====================================================================
 
-window.addEventListener('resize', () => { dessinerFrise(); dessinerRhumbs(); });
-dessinerRhumbs();
+window.addEventListener('resize', dessinerFrise);
 rafraichir();

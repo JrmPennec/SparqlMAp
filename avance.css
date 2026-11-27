@@ -13,7 +13,8 @@ button { font: inherit; }
 
 /* ---------- Carte : OpenStreetMap recoloré en bleu nuit ---------- */
 #carte { position: fixed; inset: 0; background: var(--nuit); }
-#carte .leaflet-tile-pane { filter: invert(1) grayscale(.55) brightness(1.3) contrast(.85) sepia(.35) hue-rotate(175deg) saturate(.9); }
+/* Teinte légère vers le bleu nuit de la palette */
+#carte .leaflet-tile-pane { filter: sepia(.35) hue-rotate(170deg) saturate(1.6) brightness(.95); }
 .leaflet-container { font-family: Inter, sans-serif; background: var(--nuit); }
 .leaflet-control-attribution { background: rgba(16,23,30,.7) !important; color: var(--ivoire-doux) !important; }
 .leaflet-control-attribution a { color: var(--ambre) !important; }
@@ -25,8 +26,6 @@ button { font: inherit; }
 #grain { position: fixed; inset: 0; pointer-events: none; z-index: 400; opacity: .10; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .92 0 0 0 0 .86 0 0 0 0 .7 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 #vignette { position: fixed; inset: 0; pointer-events: none; z-index: 401; background: radial-gradient(ellipse at center, transparent 55%, rgba(8,12,16,.65) 100%); }
-#rhumbs { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 402; }
-#rose { position: fixed; right: 380px; bottom: 185px; width: 140px; opacity: .24; pointer-events: none; z-index: 403; }
 
 /* ---------- Panneaux en verre dépoli ---------- */
 .verre { background: var(--verre); border: 1px solid var(--verre-bord); border-radius: 14px;
@@ -147,5 +146,4 @@ header p { margin: 4px 0 6px; font-size: .78rem; color: var(--ivoire-doux); }
   .periodes::-webkit-scrollbar { display: none; }
   #histo { height: 82px; }
   .leaflet-top.leaflet-right { top: 140px; }
-  #rose, #rhumbs { display: none; }
 }
