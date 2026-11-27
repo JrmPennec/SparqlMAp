@@ -1,0 +1,539 @@
+// =====================================================================
+// Page avancée : carte des événements + frise chronologique
+//
+// Principe :
+//  1. on lit les 6 requêtes SPARQL du dossier requetes/ (les mêmes fichiers
+//     que le prototype Sgvizler2) ;
+//  2. on les envoie en direct à Wikidata ;
+//  3. on place chaque résultat sur la carte (Leaflet) et dans la frise ;
+//  4. au clic sur un point, on affiche une fiche et on interroge la BnF
+//     (data.bnf.fr) pour lister les ouvrages sur l'événement.
+// =====================================================================
+
+const WIKIDATA = 'https://query-next.wikidata.org/sparql';
+const BNF = 'https://data.bnf.fr/sparql';
+
+// Les 6 couches : fichier de requête, nom affiché et pictogramme (tracé SVG)
+const COUCHES = [
+  { id: 'guerres',      nom: 'Guerres',                 fichier: 'requetes/01_guerres.rq',
+    icone: 'M4 4l16 16M20 4L4 20M3 17l4 4M17 21l4-4M7 3h-4v4M17 3h4v4' },
+  { id: 'violences',    nom: 'Violences politiques',    fichier: 'requetes/02_violences_politiques.rq',
+    icone: 'M12 3c3 5 6 8.5 6 12a6 6 0 0 1-12 0c0-3.5 3-7 6-12z' },
+  { id: 'diplomatie',   nom: 'Diplomatie',              fichier: 'requetes/03_diplomatie.rq',
+    icone: 'M20 3c-7 1-12 6-14 14l-2 4 4-2c8-2 13-7 12-16zM6 17l6-6' },
+  { id: 'catastrophes', nom: 'Catastrophes',            fichier: 'requetes/04_catastrophes.rq',
+    icone: 'M12 3l10 18H2L12 3zM12 10v5M12 18v.5' },
+  { id: 'sociaux',      nom: 'Mouvements sociaux',      fichier: 'requetes/05_mouvements_sociaux.rq',
+    icone: 'M5 21V3M5 4h12l-3 4 3 4H5' },
+  { id: 'revoltes',     nom: 'Révoltes et révolutions', fichier: 'requetes/06_revoltes.rq',
+    icone: 'M12 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7zM10 15h4l-1 7h-2z' },
+];
+
+// La couleur de chaque couche est définie dans avance.css (variables --guerres, etc.)
+const styleRacine = getComputedStyle(document.documentElement);
+for (const c of COUCHES) {
+  c.couleur = styleRacine.getPropertyValue('--' + c.id).trim();
+  c.actif = true;       // couche visible ou masquée
+  c.points = [];        // événements chargés
+  c.etat = 'attente';   // attente, chargement, ok ou erreur
+}
+const AMBRE = '#F2C55C';
+
+// Petits outils -------------------------------------------------------
+
+// Protège un texte avant de l'insérer dans du HTML
+function echapper(texte) {
+  return String(texte).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+// Dessin SVG d'un pictogramme
+function pictogramme(c) {
+  return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${c.icone}"/></svg>`;
+}
+
+// Années : Wikidata compte sans année zéro. L'année -217 correspond à 218 av. J.-C.
+function texteAnnee(a) {
+  return a <= 0 ? (1 - a) + ' av. J.-C.' : String(a);
+}
+
+// Numéro du siècle d'une année (négatif avant J.-C.) : 1789 -> 18, -51 (52 av. J.-C.) -> -1
+function siecleDe(a) {
+  return a >= 1 ? Math.ceil(a / 100) : -Math.ceil((1 - a) / 100);
+}
+
+// Première année d'un siècle : 18 -> 1701, -1 -> -99 (100 av. J.-C.)
+function debutSiecle(n) {
+  return n > 0 ? 100 * (n - 1) + 1 : 1 + 100 * n;
+}
+
+// Écriture en chiffres romains (pour les siècles)
+function romain(n) {
+  const t = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let s = '';
+  for (const [v, l] of t) while (n >= v) { s += l; n -= v; }
+  return s;
+}
+function texteSiecle(n) {
+  return n > 0 ? romain(n) + (n === 1 ? 'er' : 'e') : romain(-n) + (n === -1 ? 'er' : 'e') + ' av.';
+}
+
+// Envoie une requête SPARQL en POST (les requêtes sont trop longues pour une URL)
+async function sparql(pointAcces, requete) {
+  const reponse = await fetch(pointAcces, {
+    method: 'POST',
+    headers: { 'Accept': 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ query: requete }),
+  });
+  if (!reponse.ok) throw new Error('Réponse ' + reponse.status);
+  return (await reponse.json()).results.bindings;
+}
+
+// =====================================================================
+// La carte
+// =====================================================================
+
+const carte = L.map('carte', { zoomControl: false, preferCanvas: true }).setView([46.5, 2.6], 6);
+L.control.zoom({ position: 'topright' }).addTo(carte);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18,
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Données <a href="https://www.wikidata.org">Wikidata</a>, <a href="https://data.bnf.fr">BnF</a>',
+}).addTo(carte);
+
+// Lignes de latitude et de longitude, discrètes
+for (let lat = 36; lat <= 56; lat += 2)
+  L.polyline([[lat, -12], [lat, 16]], { color: '#2C3A47', weight: 1, interactive: false }).addTo(carte);
+for (let lon = -12; lon <= 16; lon += 2)
+  L.polyline([[36, lon], [56, lon]], { color: '#2C3A47', weight: 1, interactive: false }).addTo(carte);
+
+// Anneau ambre autour du point sélectionné
+const anneau = L.circleMarker([0, 0], { radius: 10, color: AMBRE, weight: 2.5, fill: false, interactive: false });
+
+// Lignes de rhumb dorées qui partent de la rose des vents (simple décor)
+function dessinerRhumbs() {
+  const svg = document.getElementById('rhumbs');
+  const rose = document.getElementById('rose').getBoundingClientRect();
+  const cx = rose.left + rose.width / 2, cy = rose.top + rose.height / 2;
+  const longueur = Math.hypot(innerWidth, innerHeight);
+  let traits = '';
+  for (let i = 0; i < 32; i++) {
+    const angle = i * Math.PI / 16;
+    const principal = i % 4 === 0;
+    traits += `<line x1="${cx}" y1="${cy}" x2="${cx + Math.cos(angle) * longueur}" y2="${cy + Math.sin(angle) * longueur}"
+      stroke="#D4AF37" stroke-width="${principal ? .9 : .6}" stroke-opacity="${principal ? .2 : .1}"/>`;
+  }
+  svg.innerHTML = traits;
+}
+
+// =====================================================================
+// Panneau des couches
+// =====================================================================
+
+const liste = document.getElementById('listeCouches');
+for (const c of COUCHES) {
+  const el = document.createElement('div');
+  el.className = 'couche';
+  el.style.setProperty('--c', c.couleur);
+  el.setAttribute('role', 'switch');
+  el.setAttribute('aria-checked', 'true');
+  el.tabIndex = 0;
+  el.innerHTML = `<span class="icone">${pictogramme(c)}</span><span class="nom">${c.nom}</span><span class="nb"></span>`;
+  // Clic (ou Entrée / Espace) : afficher ou masquer la couche
+  const basculer = () => {
+    c.actif = !c.actif;
+    el.classList.toggle('off', !c.actif);
+    el.setAttribute('aria-checked', String(c.actif));
+    rafraichir();
+  };
+  el.addEventListener('click', e => { if (!e.target.closest('.reessayer')) basculer(); });
+  el.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); basculer(); } });
+  c.el = el;
+  liste.appendChild(el);
+}
+
+// Sur téléphone, le panneau des couches se replie
+const panneauCouches = document.getElementById('couches');
+document.getElementById('replierCouches').addEventListener('click', e => {
+  const replie = panneauCouches.classList.toggle('replie');
+  e.currentTarget.setAttribute('aria-expanded', String(!replie));
+});
+if (matchMedia('(max-width: 820px)').matches) panneauCouches.classList.add('replie');
+
+// Met à jour le compteur (ou l'état de chargement) d'une couche
+function afficherEtatCouche(c, nbPeriode) {
+  const zone = c.el.querySelector('.nb');
+  c.el.classList.toggle('erreur', c.etat === 'erreur');
+  if (c.etat === 'chargement' || c.etat === 'attente') zone.innerHTML = '<span class="chargement" title="Chargement"></span>';
+  else if (c.etat === 'erreur') {
+    zone.innerHTML = '<button type="button" class="reessayer">Erreur · réessayer</button>';
+    zone.querySelector('button').onclick = () => chargerCouche(c);
+  } else zone.textContent = nbPeriode;
+}
+
+// =====================================================================
+// Chargement des données
+// =====================================================================
+
+async function chargerCouche(c, essai = 1) {
+  c.etat = 'chargement';
+  afficherEtatCouche(c);
+  try {
+    // 1. lire le fichier .rq ; 2. l'envoyer à Wikidata
+    const requete = await (await fetch(c.fichier)).text();
+    const lignes = await sparql(WIKIDATA, requete);
+
+    // 3. transformer chaque ligne de résultat en point
+    c.points = [];
+    for (const r of lignes) {
+      // ?coord est du texte « POINT(longitude latitude) » (majuscules ou non selon le serveur)
+      const m = /point\(\s*([-\d.eE]+)\s+([-\d.eE]+)\s*\)/i.exec(r.coord.value);
+      if (!m || !r.annee) continue;
+      const p = {
+        couche: c,
+        lat: +m[2], lon: +m[1],
+        annee: +r.annee.value,
+        // Les libellés Wikidata commencent souvent par une minuscule (« bataille d'Auray »)
+        titre: r.titre ? r.titre.value.charAt(0).toUpperCase() + r.titre.value.slice(1) : 'Sans titre',
+        lien: r.lien && r.lien.value,
+        image: r.image && r.image.value,
+        evenement: r.evenement && r.evenement.value,
+        idBnF: r.idBnF && r.idBnF.value,
+      };
+      // Le point : un disque plein avec un large contour transparent qui fait un halo
+      p.marqueur = L.circleMarker([p.lat, p.lon], {
+        radius: 3.5, weight: 4, color: c.couleur, opacity: .22, fillColor: c.couleur, fillOpacity: .95,
+      })
+        .bindTooltip(`${echapper(p.titre)} · ${texteAnnee(p.annee)}`, { direction: 'top', offset: [0, -6] })
+        .on('click', () => choisir(p));
+      c.points.push(p);
+    }
+    c.etat = 'ok';
+  } catch (erreur) {
+    console.error(c.nom, erreur);
+    // Wikidata limite le nombre de requêtes simultanées : on réessaie une fois automatiquement
+    if (essai === 1) { await new Promise(r => setTimeout(r, 2500)); return chargerCouche(c, 2); }
+    c.etat = 'erreur';
+  }
+  ajusterDomaine();
+  rafraichir();
+}
+
+// Les 6 couches sont demandées en même temps
+COUCHES.forEach(c => chargerCouche(c));
+
+// =====================================================================
+// Période choisie et mise à jour de l'affichage
+// =====================================================================
+
+let siecleMin = -3;                    // premier siècle de la frise (ajusté aux données)
+const SIECLE_MAX = 21;
+let debut = debutSiecle(siecleMin);    // période affichée (années incluses)
+let fin = 2100;
+let toutesEpoques = true;
+
+// Élargit la frise si un événement est plus ancien que le IIIe siècle av. J.-C.
+function ajusterDomaine() {
+  let plusAncien = Infinity;
+  for (const c of COUCHES) for (const p of c.points) plusAncien = Math.min(plusAncien, p.annee);
+  if (plusAncien === Infinity) return;
+  siecleMin = Math.min(-3, siecleDe(plusAncien));
+  if (toutesEpoques) debut = debutSiecle(siecleMin);
+}
+
+// Affiche les points de la période et des couches actives, puis redessine la frise
+function rafraichir() {
+  let total = 0;
+  for (const c of COUCHES) {
+    let nbPeriode = 0;
+    for (const p of c.points) {
+      const dansPeriode = p.annee >= debut && p.annee <= fin;
+      if (dansPeriode) nbPeriode++;
+      const visible = c.actif && dansPeriode;
+      if (visible && !carte.hasLayer(p.marqueur)) p.marqueur.addTo(carte);
+      if (!visible && carte.hasLayer(p.marqueur)) carte.removeLayer(p.marqueur);
+    }
+    if (c.actif) total += nbPeriode;
+    afficherEtatCouche(c, nbPeriode);
+  }
+  document.getElementById('nbAffiches').textContent = total;
+  document.getElementById('periodeTexte').textContent = toutesEpoques
+    ? 'Toutes les époques'
+    : `« ${texteAnnee(debut)} – ${texteAnnee(fin)} »`;
+  document.querySelectorAll('#periodes button').forEach(b =>
+    b.classList.toggle('actif', b.dataset.tout ? toutesEpoques : (!toutesEpoques && +b.dataset.d === debut && +b.dataset.f === fin)));
+  dessinerFrise();
+}
+
+function choisirPeriode(d, f) {
+  toutesEpoques = false;
+  debut = Math.round(d);
+  fin = Math.round(f);
+  rafraichir();
+}
+function toutAfficher() {
+  toutesEpoques = true;
+  debut = debutSiecle(siecleMin);
+  fin = 2100;
+  rafraichir();
+}
+
+// =====================================================================
+// La frise : un histogramme empilé, une barre par siècle
+// =====================================================================
+
+const svg = document.getElementById('histo');
+const NS = 'http://www.w3.org/2000/svg';
+const MARGE = 10;
+
+// Liste des siècles affichés, sans siècle « zéro » : ..., -2, -1, 1, 2, ...
+function listeSiecles() {
+  const s = [];
+  for (let n = siecleMin; n <= SIECLE_MAX; n++) if (n !== 0) s.push(n);
+  return s;
+}
+
+// Position horizontale (0 à 1) d'une année sur la frise
+function positionDe(annee, siecles) {
+  const n = Math.max(siecleMin, Math.min(SIECLE_MAX, siecleDe(annee)));
+  const i = siecles.indexOf(n);
+  const fraction = Math.min(1, Math.max(0, (annee - debutSiecle(n)) / 100));
+  return (i + fraction) / siecles.length;
+}
+
+// Année correspondant à une position (0 à 1) sur la frise
+function anneeDe(x, siecles) {
+  x = Math.max(0, Math.min(1, x));
+  const v = x * siecles.length;
+  const i = Math.min(siecles.length - 1, Math.floor(v));
+  return Math.round(debutSiecle(siecles[i]) + (v - i) * 100);
+}
+
+function ajouter(nom, attributs, parent) {
+  const e = document.createElementNS(NS, nom);
+  for (const k in attributs) e.setAttribute(k, attributs[k]);
+  parent.appendChild(e);
+  return e;
+}
+
+function dessinerFrise() {
+  const siecles = listeSiecles();
+  const W = svg.clientWidth - 2 * MARGE, H = svg.clientHeight, haut = 12, bas = H - 22;
+  if (W <= 0) return;
+  svg.innerHTML = `<defs><filter id="lueur"><feGaussianBlur stdDeviation="3"/>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  const g = ajouter('g', { transform: `translate(${MARGE},0)` }, svg);
+  const largeur = W / siecles.length;
+
+  // Zone sélectionnée
+  const xd = positionDe(debut, siecles) * W, xf = positionDe(fin, siecles) * W;
+  ajouter('rect', { x: xd, y: 2, width: Math.max(2, xf - xd), height: bas - 2, rx: 8,
+    fill: 'rgba(234,229,217,.08)', stroke: 'rgba(234,229,217,.35)' }, g);
+
+  // Comptage : nombre d'événements par siècle et par couche active
+  const compte = new Map();
+  for (const c of COUCHES) if (c.actif) for (const p of c.points) {
+    const n = siecleDe(p.annee);
+    if (!compte.has(n)) compte.set(n, {});
+    compte.get(n)[c.id] = (compte.get(n)[c.id] || 0) + 1;
+  }
+  let max = 1;
+  for (const parCouche of compte.values()) max = Math.max(max, Object.values(parCouche).reduce((a, b) => a + b, 0));
+
+  siecles.forEach((n, i) => {
+    const x = i * largeur;
+    const parCouche = compte.get(n) || {};
+    // La barre est « dans la période » si le siècle touche la sélection
+    const dedans = debutSiecle(n) + 99 >= debut && debutSiecle(n) <= fin;
+    // Barres empilées ; racine carrée pour que les petits nombres restent visibles
+    let cumul = 0, y = bas;
+    for (const c of COUCHES) {
+      const v = parCouche[c.id];
+      if (!v) continue;
+      cumul += v;
+      const y2 = bas - Math.sqrt(cumul / max) * (bas - haut - 6);
+      ajouter('rect', { x: x + 2, y: y2, width: Math.max(1, largeur - 4), height: y - y2,
+        fill: c.couleur, opacity: dedans ? .95 : .22 }, g);
+      y = y2;
+    }
+    const totalSiecle = Object.values(parCouche).reduce((a, b) => a + b, 0);
+    const bulle = ajouter('title', {}, ajouter('rect', { x, y: 0, width: largeur, height: bas, fill: 'transparent' }, g));
+    bulle.textContent = `${texteSiecle(n)} siècle : ${totalSiecle} événement${totalSiecle > 1 ? 's' : ''}`;
+    // Graduation et nom du siècle (un sur deux, ou moins, si la place manque)
+    ajouter('line', { x1: x, x2: x, y1: bas, y2: bas + 4, stroke: 'rgba(234,229,217,.4)' }, g);
+    if (i % Math.ceil(38 / largeur) === 0) {
+      const t = ajouter('text', { x: x + largeur / 2, y: H - 4, 'text-anchor': 'middle' }, g);
+      t.textContent = texteSiecle(n);
+    }
+  });
+  ajouter('line', { x1: 0, x2: W, y1: bas, y2: bas, stroke: 'rgba(234,229,217,.35)' }, g);
+
+  // Les deux poignées lumineuses
+  for (const [x, quoi] of [[xd, 'debut'], [xf, 'fin']]) {
+    ajouter('line', { x1: x, x2: x, y1: 2, y2: bas, stroke: AMBRE, 'stroke-width': 1.5 }, g);
+    ajouter('circle', { cx: x, cy: bas, r: 7, fill: '#FFF3D0', filter: 'url(#lueur)', class: 'poignee', 'data-quoi': quoi }, g);
+  }
+}
+
+// Cliquer-glisser sur la frise : choisir une période, ou déplacer une poignée
+let glisse = null;
+function positionPointeur(e) {
+  return (e.clientX - svg.getBoundingClientRect().left - MARGE) / (svg.clientWidth - 2 * MARGE);
+}
+svg.addEventListener('pointerdown', e => {
+  arreterLecture();
+  const siecles = listeSiecles();
+  const quoi = e.target.getAttribute('data-quoi');
+  glisse = quoi ? { mode: quoi, siecles } : { mode: 'nouveau', siecles, depart: anneeDe(positionPointeur(e), siecles) };
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove', e => {
+  if (!glisse) return;
+  const a = anneeDe(positionPointeur(e), glisse.siecles);
+  if (glisse.mode === 'debut') choisirPeriode(Math.min(a, fin - 1), fin);
+  else if (glisse.mode === 'fin') choisirPeriode(debut, Math.max(a, debut + 1));
+  else {
+    glisse.bouge = true;
+    // Nouvelle sélection : elle s'aligne sur des siècles entiers
+    const n1 = siecleDe(Math.min(glisse.depart, a)), n2 = siecleDe(Math.max(glisse.depart, a));
+    choisirPeriode(debutSiecle(n1), debutSiecle(n2) + 99);
+  }
+});
+svg.addEventListener('pointerup', e => {
+  // Un simple clic (sans glisser) sélectionne le siècle cliqué
+  if (glisse && glisse.mode === 'nouveau' && !glisse.bouge) {
+    const n = siecleDe(glisse.depart);
+    choisirPeriode(debutSiecle(n), debutSiecle(n) + 99);
+  }
+  glisse = null;
+});
+
+// Raccourcis de périodes
+const PERIODES = [
+  ['Antiquité', -800, 476], ['Moyen Âge', 476, 1492], ['Époque moderne', 1492, 1789],
+  ['Révolution et Empire', 1789, 1815], ['XIXe', 1815, 1914], ['Guerres mondiales', 1914, 1945], ['Depuis 1945', 1945, 2100],
+];
+const zonePeriodes = document.getElementById('periodes');
+const boutonTout = document.createElement('button');
+boutonTout.type = 'button'; boutonTout.textContent = 'Tout'; boutonTout.dataset.tout = '1';
+boutonTout.onclick = () => { arreterLecture(); toutAfficher(); };
+zonePeriodes.appendChild(boutonTout);
+for (const [nom, d, f] of PERIODES) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = nom; b.dataset.d = d; b.dataset.f = f;
+  b.onclick = () => { arreterLecture(); choisirPeriode(d, f); };
+  zonePeriodes.appendChild(b);
+}
+
+// Lecture : une fenêtre de 50 ans qui avance de 5 ans toutes les 120 ms
+let minuterie = null;
+const boutonLecture = document.getElementById('lecture');
+function arreterLecture() {
+  clearInterval(minuterie);
+  minuterie = null;
+  boutonLecture.textContent = '▶ Lecture';
+}
+boutonLecture.onclick = () => {
+  if (minuterie) return arreterLecture();
+  boutonLecture.textContent = '⏸ Pause';
+  // On repart du début de la période choisie, ou de l'an 1000 si tout est affiché
+  let d = toutesEpoques || fin >= 2025 ? 1000 : debut;
+  choisirPeriode(d, d + 49);
+  minuterie = setInterval(() => {
+    d += 5;
+    if (d + 49 > 2030) return arreterLecture();
+    choisirPeriode(d, d + 49);
+  }, 120);
+};
+
+// =====================================================================
+// Fiche « Focus » au clic sur un point
+// =====================================================================
+
+const fiche = document.getElementById('fiche');
+let selection = null;   // sert à ignorer les réponses arrivées après un autre clic
+
+function choisir(p) {
+  selection = p;
+  anneau.setLatLng([p.lat, p.lon]).addTo(carte);
+  const c = p.couche;
+  const anglais = p.lien && p.lien.includes('en.wikipedia');
+  fiche.innerHTML = `
+    <div class="entete"><span>Focus</span><button id="fermer" type="button" aria-label="Fermer la fiche">×</button></div>
+    ${p.image ? `<img class="gravure" src="${echapper(p.image)}" alt="">` : ''}
+    <div class="corps">
+      <span class="etiquette" style="--c:${c.couleur}">${pictogramme(c)} ${c.nom}</span>
+      <h3>${echapper(p.titre)}</h3>
+      <div class="annee">${texteAnnee(p.annee)} · ${texteSiecle(siecleDe(p.annee))} siècle</div>
+      <p class="resume" id="resume"></p>
+      <div class="liens">
+        ${p.lien ? `<a href="${echapper(p.lien)}" target="_blank" rel="noopener">Wikipédia${anglais ? ' (anglais)' : ''} ↗</a>` : ''}
+        ${p.evenement ? `<a href="${echapper(p.evenement)}" target="_blank" rel="noopener">Wikidata ↗</a>` : ''}
+      </div>
+      <div class="bnf" id="bnf"></div>
+    </div>`;
+  fiche.classList.add('ouverte');
+  document.getElementById('fermer').onclick = fermerFiche;
+  chargerResume(p);
+  chargerOuvragesBnF(p);
+}
+
+function fermerFiche() {
+  fiche.classList.remove('ouverte');
+  carte.removeLayer(anneau);
+  selection = null;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerFiche(); });
+
+// Résumé : les premières lignes de l'article Wikipédia (API REST de Wikipédia)
+async function chargerResume(p) {
+  const zone = document.getElementById('resume');
+  if (!p.lien || !p.lien.includes('wikipedia.org/wiki/')) return;
+  try {
+    const url = new URL(p.lien);
+    const titre = decodeURIComponent(url.pathname.split('/wiki/')[1]);
+    const r = await fetch(`https://${url.host}/api/rest_v1/page/summary/${encodeURIComponent(titre)}`);
+    const donnees = await r.json();
+    if (selection !== p || !donnees.extract) return;
+    const texte = donnees.extract.length > 420 ? donnees.extract.slice(0, 420).replace(/\s+\S*$/, '') + '…' : donnees.extract;
+    zone.textContent = texte;
+  } catch (e) { /* pas de résumé : la fiche reste utilisable */ }
+}
+
+// Ouvrages de la BnF : on reprend la requête 08_bnf_ouvrages.rq
+// et on remplace l'URI d'exemple (bataille d'Auray) par celle de l'événement.
+const URI_EXEMPLE = '<http://data.bnf.fr/ark:/12148/cb16647574g>';
+async function chargerOuvragesBnF(p) {
+  const zone = document.getElementById('bnf');
+  if (!p.idBnF) {
+    zone.innerHTML = '<span class="discret">Pas d\'identifiant BnF pour cet événement dans Wikidata.</span>';
+    return;
+  }
+  const uri = 'http://data.bnf.fr/ark:/12148/cb' + p.idBnF;
+  zone.innerHTML = '<h4>Ouvrages à la BnF</h4><span class="discret">Recherche dans data.bnf.fr…</span>';
+  try {
+    const modele = await (await fetch('requetes/08_bnf_ouvrages.rq')).text();
+    const lignes = await sparql(BNF, modele.replace(URI_EXEMPLE, `<${uri}>`));
+    if (selection !== p) return;
+    if (!lignes.length) {
+      zone.innerHTML = `<h4>Ouvrages à la BnF</h4><span class="discret">Aucun ouvrage trouvé.</span>
+        <a href="${uri}" target="_blank" rel="noopener">Notice data.bnf.fr ↗</a>`;
+      return;
+    }
+    const premiers = lignes.slice(0, 8).map(l =>
+      `<li><a href="${echapper(l.lien ? l.lien.value : uri)}" target="_blank" rel="noopener">${echapper(l.titre.value)}</a>${l.date ? ` <span class="discret">(${echapper(l.date.value)})</span>` : ''}</li>`).join('');
+    zone.innerHTML = `<h4>Ouvrages à la BnF · ${lignes.length}</h4><ul>${premiers}</ul>
+      ${lignes.length > 8 ? `<a href="${uri}" target="_blank" rel="noopener">Voir tout sur data.bnf.fr ↗</a>` : ''}`;
+  } catch (e) {
+    if (selection !== p) return;
+    zone.innerHTML = `<h4>Ouvrages à la BnF</h4><span class="discret">data.bnf.fr ne répond pas.</span>
+      <a href="${uri}" target="_blank" rel="noopener">Ouvrir la notice ↗</a>`;
+  }
+}
+
+// =====================================================================
+// Démarrage
+// =====================================================================
+
+window.addEventListener('resize', () => { dessinerFrise(); dessinerRhumbs(); });
+dessinerRhumbs();
+rafraichir();
