@@ -9,8 +9,16 @@ async function afficherCouche(bouton) {
   boutons.forEach(b => b.classList.toggle('actif', b === bouton));
   statut.textContent = 'Chargement de la couche « ' + bouton.textContent + ' »…';
 
-  const reponse = await fetch(bouton.dataset.fichier);
-  const requete = await reponse.text();
+  let requete;
+  try {
+    const reponse = await fetch(bouton.dataset.fichier);
+    if (!reponse.ok) throw new Error('Réponse ' + reponse.status);
+    requete = await reponse.text();
+  } catch (erreur) {
+    console.error(erreur);
+    statut.textContent = 'Impossible de lire la requête de cette couche. Réessayez dans un instant.';
+    return;
+  }
   blocRequete.textContent = requete;
   carte.setAttribute('data-sgvizler-query', requete);
 

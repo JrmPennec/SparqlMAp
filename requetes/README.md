@@ -4,14 +4,15 @@ Toutes les requêtes ont été testées le 27 novembre 2026.
 
 | Fichier | Point d'accès | Résultat |
 | --- | --- | --- |
-| `01_guerres.rq` | Wikidata | 1 170 événements |
+| `01_evenements_militaires.rq` | Wikidata | 1 170 événements (batailles, sièges, opérations militaires) |
 | `02_violences_politiques.rq` | Wikidata | 142 événements |
 | `03_diplomatie.rq` | Wikidata | 112 événements |
 | `04_catastrophes.rq` | Wikidata | 94 événements |
 | `05_mouvements_sociaux.rq` | Wikidata | 20 événements |
 | `06_revoltes.rq` | Wikidata | 49 événements |
 | `07_evenements_avec_bnf.rq` | Wikidata | 66 événements avec un identifiant BnF |
-| `08_bnf_ouvrages.rq` | BnF | ouvrages sur un événement (exemple : bataille d'Auray) |
+| `08_bnf_ouvrages.rq` | BnF | 8 ouvrages au plus sur un événement (exemple : bataille d'Auray) |
+| `09_bnf_nombre_ouvrages.rq` | BnF | nombre total d'ouvrages sur cet événement |
 
 Points d'accès :
 
@@ -121,17 +122,18 @@ BIND(IRI(CONCAT(REPLACE(STR(?imageOriginale), "^http:", "https:"), "?width=300")
 
 L'image de Wikimedia Commons est demandée en miniature de 300 pixels de large (paramètre `?width=300`) et en `https`, pour que les fiches se chargent vite.
 
-## Le pont vers la BnF (07 et 08)
+## Le pont vers la BnF (07, 08 et 09)
 
 1. `07_evenements_avec_bnf.rq` cherche dans Wikidata les événements qui ont un identifiant BnF (P268), et construit leur URI data.bnf.fr : `http://data.bnf.fr/ark:/12148/cb` + identifiant.
-2. `08_bnf_ouvrages.rq` interroge **une autre base**, data.bnf.fr, avec cette URI : le triplet `?oeuvre dcterms:subject <URI>` trouve les ouvrages dont c'est le sujet.
+2. `08_bnf_ouvrages.rq` interroge **une autre base**, data.bnf.fr, avec cette URI : le triplet `?oeuvre dcterms:subject <URI>` trouve les ouvrages dont c'est le sujet. Elle s'arrête à 8 titres (`LIMIT 8`), ceux que la fiche affiche.
+3. `09_bnf_nombre_ouvrages.rq` reprend la même condition avec `COUNT(*)` pour donner le nombre total d'ouvrages, sans tous les télécharger (la Révolution française en compte plus de 2 700).
 
 Ce passage d'une base à l'autre par un identifiant commun est le principe du web de données liées.
 
 ## Limites connues des données
 
 - Seulement 66 événements ont un identifiant BnF : l'enrichissement BnF ne concerne qu'une partie des fiches.
-- Un même événement peut apparaître dans deux couches (le siège de Béziers de 1209 est à la fois un siège et un massacre).
+- Un même événement peut apparaître dans deux couches (le siège de Béziers de 1209 est à la fois un siège et un massacre) : 13 cas. La page avancée le compte une seule fois (total, recherche, liste d'un lieu) et affiche les pastilles de ses deux couches.
 - Les années avant notre ère sont négatives et décalées d'un an : `-217` correspond à 218 av. J.-C. (il n'y a pas d'année zéro).
 - Le point retenu pour un événement à plusieurs lieux est pris au hasard parmi eux.
 - Les territoires d'outre-mer sont exclus par le cadre géographique, et le cadre déborde un peu sur les pays voisins.

@@ -1,4 +1,4 @@
-# Couche « Guerres » : batailles, sièges et opérations militaires en France métropolitaine
+# Couche « Événements militaires » : batailles, sièges et opérations militaires en France métropolitaine
 # Point d'accès : https://query-next.wikidata.org/sparql
 # Colonnes pour Sgvizler2 (leaflet.visualization.Map) : ?coord ?titre ?texte ?lien ?image
 # Colonnes en plus pour la version avancée (ignorées par Sgvizler2) : ?annee ?evenement ?idBnF
@@ -33,7 +33,7 @@ SELECT ?coord ?titre ?texte ?lien ?image ?annee ?evenement ?idBnF WHERE {
   OPTIONAL { ?articleEn schema:about ?e ; schema:isPartOf <https://en.wikipedia.org/> }
   FILTER(BOUND(?articleFr) || BOUND(?articleEn))
   SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en" . ?e rdfs:label ?titre . }
-  BIND(CONCAT("Guerre - année ", STR(YEAR(?date))) AS ?texte)
+  BIND(CONCAT("Événement militaire - année ", STR(YEAR(?date))) AS ?texte)
   BIND(COALESCE(?articleFr, ?articleEn) AS ?lien)                     # article français en priorité
   BIND(YEAR(?date) AS ?annee)
   BIND(?e AS ?evenement)
