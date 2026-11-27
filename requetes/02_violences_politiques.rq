@@ -1,6 +1,7 @@
 # Couche « Violences politiques » : attentats et massacres en France métropolitaine
 # Point d'accès : https://query-next.wikidata.org/sparql
 # Colonnes pour Sgvizler2 (leaflet.visualization.Map) : ?coord ?titre ?texte ?lien ?image
+# Colonnes en plus pour la version avancée (ignorées par Sgvizler2) : ?annee ?evenement ?idBnF
 # Explication ligne par ligne : requetes/README.md
 PREFIX wd:       <http://www.wikidata.org/entity/>
 PREFIX wdt:      <http://www.wikidata.org/prop/direct/>
@@ -10,9 +11,9 @@ PREFIX rdfs:     <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX schema:   <http://schema.org/>
 PREFIX geof:     <http://www.opengis.net/def/function/geosparql/>
 
-SELECT ?coord ?titre ?texte ?lien ?image WHERE {
+SELECT ?coord ?titre ?texte ?lien ?image ?annee ?evenement ?idBnF WHERE {
   {
-    SELECT ?e (SAMPLE(?c) AS ?coord) (MIN(?d) AS ?date) (SAMPLE(?img) AS ?imageOriginale)
+    SELECT ?e (SAMPLE(?c) AS ?coord) (MIN(?d) AS ?date) (SAMPLE(?img) AS ?imageOriginale) (SAMPLE(?bnf) AS ?idBnF)
     WHERE {
       # Types : attaque terroriste (Q2223653), massacre (Q3199915)
       VALUES ?classe { wd:Q2223653 wd:Q3199915 }
@@ -23,13 +24,19 @@ SELECT ?coord ?titre ?texte ?lien ?image WHERE {
       FILTER(geof:longitude(?c) > -5.5 && geof:longitude(?c) < 9.8 &&
              geof:latitude(?c)  > 41.2 && geof:latitude(?c)  < 51.2)   # France métropolitaine
       OPTIONAL { ?e wdt:P18 ?img }                             # image
+      OPTIONAL { ?e wdt:P268 ?bnf }                            # identifiant BnF
     }
     GROUP BY ?e                                                # une ligne par événement
   }
-  OPTIONAL { ?article schema:about ?e ; schema:isPartOf <https://fr.wikipedia.org/> }
+  # Condition : au moins un article Wikipédia (français ou anglais)
+  OPTIONAL { ?articleFr schema:about ?e ; schema:isPartOf <https://fr.wikipedia.org/> }
+  OPTIONAL { ?articleEn schema:about ?e ; schema:isPartOf <https://en.wikipedia.org/> }
+  FILTER(BOUND(?articleFr) || BOUND(?articleEn))
   SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en" . ?e rdfs:label ?titre . }
   BIND(CONCAT("Violence politique - année ", STR(YEAR(?date))) AS ?texte)
-  BIND(COALESCE(?article, ?e) AS ?lien)
+  BIND(COALESCE(?articleFr, ?articleEn) AS ?lien)                     # article français en priorité
+  BIND(YEAR(?date) AS ?annee)
+  BIND(?e AS ?evenement)
   BIND(IRI(CONCAT(REPLACE(STR(?imageOriginale), "^http:", "https:"), "?width=300")) AS ?image)  # miniature 300 px
 }
 ORDER BY ?date

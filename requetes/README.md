@@ -4,12 +4,12 @@ Toutes les requêtes ont été testées le 27 novembre 2026.
 
 | Fichier | Point d'accès | Résultat |
 | --- | --- | --- |
-| `01_guerres.rq` | Wikidata | 1 300 événements |
-| `02_violences_politiques.rq` | Wikidata | 243 événements |
-| `03_diplomatie.rq` | Wikidata | 152 événements |
-| `04_catastrophes.rq` | Wikidata | 111 événements |
-| `05_mouvements_sociaux.rq` | Wikidata | 71 événements |
-| `06_revoltes.rq` | Wikidata | 51 événements |
+| `01_guerres.rq` | Wikidata | 1 170 événements |
+| `02_violences_politiques.rq` | Wikidata | 142 événements |
+| `03_diplomatie.rq` | Wikidata | 112 événements |
+| `04_catastrophes.rq` | Wikidata | 94 événements |
+| `05_mouvements_sociaux.rq` | Wikidata | 20 événements |
+| `06_revoltes.rq` | Wikidata | 49 événements |
 | `07_evenements_avec_bnf.rq` | Wikidata | 66 événements avec un identifiant BnF |
 | `08_bnf_ouvrages.rq` | BnF | ouvrages sur un événement (exemple : bataille d'Auray) |
 
@@ -40,6 +40,8 @@ SELECT ?coord ?titre ?texte ?lien ?image
 ```
 
 Sgvizler2 lit les colonnes **dans cet ordre** pour dessiner la carte : un point (`POINT(longitude latitude)`), puis le titre, le texte, le lien et l'image de la fiche qui s'ouvre au clic.
+
+Trois colonnes de plus, `?annee ?evenement ?idBnF`, servent à la version avancée (curseur temporel, lien vers la BnF). Sgvizler2 ne lit que les cinq premières et ignore les autres.
 
 ### 3. Les triplets de la sous-requête
 
@@ -94,10 +96,12 @@ Un événement peut avoir plusieurs lieux ou plusieurs dates, et ressortirait al
 ### 4. Après la sous-requête
 
 ```sparql
-OPTIONAL { ?article schema:about ?e ; schema:isPartOf <https://fr.wikipedia.org/> }
+OPTIONAL { ?articleFr schema:about ?e ; schema:isPartOf <https://fr.wikipedia.org/> }
+OPTIONAL { ?articleEn schema:about ?e ; schema:isPartOf <https://en.wikipedia.org/> }
+FILTER(BOUND(?articleFr) || BOUND(?articleEn))
 ```
 
-L'article Wikipédia en français qui parle de `?e`, s'il existe.
+On cherche l'article Wikipédia en français et en anglais qui parle de `?e` (`schema:about`). Le `FILTER` ne garde que les événements qui ont **au moins un des deux** : `BOUND` teste si une variable a reçu une valeur. Cela écarte les événements qui n'ont qu'une fiche Wikidata, sans aucune page pour s'informer (de 1 928 à 1 587 événements).
 
 ```sparql
 SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en" . ?e rdfs:label ?titre . }
@@ -106,10 +110,10 @@ SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en" . ?e rdfs:lab
 Service propre à Wikidata : il récupère le nom de l'événement en français, ou en anglais à défaut.
 
 ```sparql
-BIND(COALESCE(?article, ?e) AS ?lien)
+BIND(COALESCE(?articleFr, ?articleEn) AS ?lien)
 ```
 
-`BIND` crée une nouvelle variable. `COALESCE` prend la première valeur qui existe : l'article Wikipédia, sinon la page Wikidata.
+`BIND` crée une nouvelle variable. `COALESCE` prend la première valeur qui existe : l'article en français, sinon l'article en anglais.
 
 ```sparql
 BIND(IRI(CONCAT(REPLACE(STR(?imageOriginale), "^http:", "https:"), "?width=300")) AS ?image)
@@ -130,4 +134,5 @@ Ce passage d'une base à l'autre par un identifiant commun est le principe du we
 - Un même événement peut apparaître dans deux couches (le siège de Béziers de 1209 est à la fois un siège et un massacre).
 - Les années avant notre ère sont négatives et décalées d'un an : `-217` correspond à 218 av. J.-C. (il n'y a pas d'année zéro).
 - Le point retenu pour un événement à plusieurs lieux est pris au hasard parmi eux.
-- Les territoires d'outre-mer sont exclus par le cadre géographique.
+- Les territoires d'outre-mer sont exclus par le cadre géographique, et le cadre déborde un peu sur les pays voisins.
+- La couche « Mouvements sociaux » ne garde que 20 manifestations : la plupart n'ont pas d'article Wikipédia.
