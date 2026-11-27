@@ -15,7 +15,7 @@ const BNF = 'https://data.bnf.fr/sparql';
 
 // Les 6 couches : fichier de requête, nom affiché et pictogramme (tracé SVG)
 const COUCHES = [
-  { id: 'guerres',      nom: 'Guerres',                 fichier: 'requetes/01_guerres.rq',
+  { id: 'militaires',   nom: 'Événements militaires',   fichier: 'requetes/01_evenements_militaires.rq',
     icone: 'M4 4l16 16M20 4L4 20M3 17l4 4M17 21l4-4M7 3h-4v4M17 3h4v4' },
   { id: 'violences',    nom: 'Violences politiques',    fichier: 'requetes/02_violences_politiques.rq',
     icone: 'M12 3c3 5 6 8.5 6 12a6 6 0 0 1-12 0c0-3.5 3-7 6-12z' },
@@ -29,7 +29,7 @@ const COUCHES = [
     icone: 'M12 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7zM10 15h4l-1 7h-2z' },
 ];
 
-// La couleur de chaque couche est définie dans avance.css (variables --guerres, etc.)
+// La couleur de chaque couche est définie dans avance.css (variables --militaires, etc.)
 const styleRacine = getComputedStyle(document.documentElement);
 for (const c of COUCHES) {
   c.couleur = styleRacine.getPropertyValue('--' + c.id).trim();

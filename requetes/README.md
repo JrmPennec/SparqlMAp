@@ -4,7 +4,7 @@ Toutes les requêtes ont été testées le 27 novembre 2026.
 
 | Fichier | Point d'accès | Résultat |
 | --- | --- | --- |
-| `01_guerres.rq` | Wikidata | 1 170 événements |
+| `01_evenements_militaires.rq` | Wikidata | 1 170 événements (batailles, sièges, opérations militaires) |
 | `02_violences_politiques.rq` | Wikidata | 142 événements |
 | `03_diplomatie.rq` | Wikidata | 112 événements |
 | `04_catastrophes.rq` | Wikidata | 94 événements |

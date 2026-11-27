@@ -14,7 +14,7 @@
       --ivoire: #EAE5D9; --ivoire-doux: rgba(234,229,217,.62); --ambre: #F2C55C; --or: #D4AF37;
       --verre: rgba(16,23,30,.72); --verre-bord: rgba(234,229,217,.14);
       /* Couleurs des couches */
-      --guerres: #C9553D; --violences: #B8506C; --diplomatie: #D4AF37;
+      --militaires: #C9553D; --violences: #B8506C; --diplomatie: #D4AF37;
       --catastrophes: #7FA6B5; --sociaux: #8DB092; --revoltes: #E0802F;
     }
     * { box-sizing: border-box; }
@@ -131,7 +131,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
   const COUCHES = [
-    { id: 'guerres',      nom: 'Guerres',                 icone: 'M4 4l16 16M20 4L4 20M3 17l4 4M17 21l4-4M7 3h-4v4M17 3h4v4' },
+    { id: 'militaires',   nom: 'Événements militaires',   icone: 'M4 4l16 16M20 4L4 20M3 17l4 4M17 21l4-4M7 3h-4v4M17 3h4v4' },
     { id: 'violences',    nom: 'Violences politiques',    icone: 'M12 3c3 5 6 8.5 6 12a6 6 0 0 1-12 0c0-3.5 3-7 6-12z' },
     { id: 'diplomatie',   nom: 'Diplomatie',              icone: 'M20 3c-7 1-12 6-14 14l-2 4 4-2c8-2 13-7 12-16zM6 17l6-6' },
     { id: 'catastrophes', nom: 'Catastrophes',            icone: 'M12 3l10 18H2L12 3zM12 10v5M12 18v.5' },
@@ -181,11 +181,11 @@
 
   // Données d'exemple pour la maquette (aucune requête n'est envoyée)
   const EXEMPLES = [
-    ['guerres', 'Siège de Gergovie', -51, 45.71, 3.12, 'fr', true], ['guerres', 'Siège d\'Alésia', -51, 47.54, 4.50, 'fr', true],
-    ['guerres', 'Bataille de Poitiers', 732, 46.67, 0.37, 'fr', true], ['guerres', 'Bataille de Bouvines', 1214, 50.58, 3.21, 'fr', true],
-    ['guerres', 'Bataille de Crécy', 1346, 50.25, 1.88, 'fr', false], ['guerres', 'Siège d\'Orléans', 1428, 47.90, 1.90, 'fr', true],
-    ['guerres', 'Bataille de Valmy', 1792, 49.08, 4.77, 'fr', false], ['guerres', 'Bataille de Verdun', 1916, 49.16, 5.38, 'fr', true],
-    ['guerres', 'Bataille de la Somme', 1916, 49.99, 2.70, 'en', true], ['guerres', 'Débarquement de Normandie', 1944, 49.34, -0.60, 'fr', true],
+    ['militaires', 'Siège de Gergovie', -51, 45.71, 3.12, 'fr', true], ['militaires', 'Siège d\'Alésia', -51, 47.54, 4.50, 'fr', true],
+    ['militaires', 'Bataille de Poitiers', 732, 46.67, 0.37, 'fr', true], ['militaires', 'Bataille de Bouvines', 1214, 50.58, 3.21, 'fr', true],
+    ['militaires', 'Bataille de Crécy', 1346, 50.25, 1.88, 'fr', false], ['militaires', 'Siège d\'Orléans', 1428, 47.90, 1.90, 'fr', true],
+    ['militaires', 'Bataille de Valmy', 1792, 49.08, 4.77, 'fr', false], ['militaires', 'Bataille de Verdun', 1916, 49.16, 5.38, 'fr', true],
+    ['militaires', 'Bataille de la Somme', 1916, 49.99, 2.70, 'en', true], ['militaires', 'Débarquement de Normandie', 1944, 49.34, -0.60, 'fr', true],
     ['violences', 'Massacre de la Saint-Barthélemy', 1572, 48.86, 2.34, 'fr', true], ['violences', 'Massacre de Béziers', 1209, 43.34, 3.22, 'fr', false],
     ['violences', 'Attentat de la rue Saint-Nicaise', 1800, 48.86, 2.33, 'fr', false], ['violences', 'Massacre d\'Oradour-sur-Glane', 1944, 45.93, 1.03, 'fr', true],
     ['violences', 'Attentats du 13 novembre 2015', 2015, 48.86, 2.37, 'fr', false],
