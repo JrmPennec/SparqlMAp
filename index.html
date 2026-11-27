@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Événements historiques en France</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Événements historiques en France</h1>
+    <p>
+      Prototype : chaque couche est une requête SPARQL envoyée en direct à
+      <a href="https://query-next.wikidata.org" target="_blank" rel="noopener">Wikidata</a>,
+      puis projetée sur une carte avec
+      <a href="https://bordercloud.github.io/sgvizler2/" target="_blank" rel="noopener">Sgvizler2</a>.
+      Cliquez sur un point pour ouvrir sa fiche.
+    </p>
+  </header>
+
+  <nav id="couches" aria-label="Couches">
+    <button type="button" data-fichier="requetes/01_guerres.rq" class="actif">Guerres</button>
+    <button type="button" data-fichier="requetes/02_violences_politiques.rq">Violences politiques</button>
+    <button type="button" data-fichier="requetes/03_diplomatie.rq">Diplomatie</button>
+    <button type="button" data-fichier="requetes/04_catastrophes.rq">Catastrophes</button>
+    <button type="button" data-fichier="requetes/05_mouvements_sociaux.rq">Mouvements sociaux</button>
+    <button type="button" data-fichier="requetes/06_revoltes.rq">Révoltes et révolutions</button>
+  </nav>
+
+  <p id="statut" role="status"></p>
+
+  <!-- Le conteneur Sgvizler2 : point d'accès, type de carte et options.
+       La requête (data-sgvizler-query) est chargée depuis le dossier requetes/
+       par carte.js, pour n'avoir qu'une seule version de chaque requête. -->
+  <div id="carte"
+       data-sgvizler-endpoint="https://query-next.wikidata.org/sparql"
+       data-sgvizler-chart="leaflet.visualization.Map"
+       data-sgvizler-chart-options="tileLayerTemplate=https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png|tileLayerAttribution=© OpenStreetMap, © CARTO|tileLayerAttributionLink=https://www.openstreetmap.org/copyright"></div>
+
+  <details>
+    <summary>Voir la requête SPARQL de cette couche</summary>
+    <pre id="requete"></pre>
+  </details>
+
+  <footer>
+    Données : Wikidata (CC0). Fond de carte : OpenStreetMap, CARTO.
+    Projet de cours sur SPARQL et les bases de données graphes.
+  </footer>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sgvizler2@1.7.6/build/browser/sgvizler2.js"></script>
+  <script src="carte.js"></script>
+</body>
+</html>

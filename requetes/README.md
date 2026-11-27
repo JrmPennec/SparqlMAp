@@ -111,6 +111,12 @@ BIND(COALESCE(?article, ?e) AS ?lien)
 
 `BIND` crée une nouvelle variable. `COALESCE` prend la première valeur qui existe : l'article Wikipédia, sinon la page Wikidata.
 
+```sparql
+BIND(IRI(CONCAT(REPLACE(STR(?imageOriginale), "^http:", "https:"), "?width=300")) AS ?image)
+```
+
+L'image de Wikimedia Commons est demandée en miniature de 300 pixels de large (paramètre `?width=300`) et en `https`, pour que les fiches se chargent vite.
+
 ## Le pont vers la BnF (07 et 08)
 
 1. `07_evenements_avec_bnf.rq` cherche dans Wikidata les événements qui ont un identifiant BnF (P268), et construit leur URI data.bnf.fr : `http://data.bnf.fr/ark:/12148/cb` + identifiant.

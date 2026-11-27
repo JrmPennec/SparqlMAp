@@ -12,7 +12,7 @@ PREFIX geof:     <http://www.opengis.net/def/function/geosparql/>
 
 SELECT ?coord ?titre ?texte ?lien ?image WHERE {
   {
-    SELECT ?e (SAMPLE(?c) AS ?coord) (MIN(?d) AS ?date) (SAMPLE(?img) AS ?image)
+    SELECT ?e (SAMPLE(?c) AS ?coord) (MIN(?d) AS ?date) (SAMPLE(?img) AS ?imageOriginale)
     WHERE {
       # Types : accident ferroviaire (Q1078765), accident aérien (Q744913)
       VALUES ?classe { wd:Q1078765 wd:Q744913 }
@@ -30,5 +30,6 @@ SELECT ?coord ?titre ?texte ?lien ?image WHERE {
   SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en" . ?e rdfs:label ?titre . }
   BIND(CONCAT("Catastrophe - année ", STR(YEAR(?date))) AS ?texte)
   BIND(COALESCE(?article, ?e) AS ?lien)
+  BIND(IRI(CONCAT(REPLACE(STR(?imageOriginale), "^http:", "https:"), "?width=300")) AS ?image)  # miniature 300 px
 }
 ORDER BY ?date
