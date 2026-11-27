@@ -11,7 +11,7 @@ async function afficherCouche(bouton) {
 
   let requete;
   try {
-    const reponse = await fetch(bouton.dataset.fichier);
+    const reponse = await fetch(bouton.dataset.fichier, { cache: 'no-cache' });   // toujours la dernière version du fichier
     if (!reponse.ok) throw new Error('Réponse ' + reponse.status);
     requete = await reponse.text();
   } catch (erreur) {

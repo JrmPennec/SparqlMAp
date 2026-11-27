@@ -80,7 +80,8 @@ function texteSiecle(n) {
 
 // Lit un fichier de requête du dossier requetes/ (erreur claire si le fichier manque)
 async function lireFichier(chemin) {
-  const reponse = await fetch(chemin);
+  // no-cache : le navigateur revérifie le fichier, pour ne jamais utiliser une ancienne version d'une requête
+  const reponse = await fetch(chemin, { cache: 'no-cache' });
   if (!reponse.ok) throw new Error(`Fichier ${chemin} introuvable (${reponse.status})`);
   return reponse.text();
 }
