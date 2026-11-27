@@ -175,12 +175,6 @@ L.tileLayer(ESRI + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
   maxZoom: 18, maxNativeZoom: 16,
 }).addTo(carte);
 
-// Lignes de latitude et de longitude, discrètes
-for (let lat = 36; lat <= 56; lat += 2)
-  L.polyline([[lat, -12], [lat, 16]], { color: '#2C3A47', weight: 1, interactive: false }).addTo(carte);
-for (let lon = -12; lon <= 16; lon += 2)
-  L.polyline([[36, lon], [56, lon]], { color: '#2C3A47', weight: 1, interactive: false }).addTo(carte);
-
 // Anneau ambre autour du point sélectionné
 const anneau = L.circleMarker([0, 0], { radius: 10, color: AMBRE, weight: 2.5, fill: false, interactive: false });
 
