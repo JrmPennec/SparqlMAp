@@ -86,15 +86,44 @@ async function lireFichier(chemin) {
   return reponse.text();
 }
 
-// Envoie une requête SPARQL en POST (les requêtes sont trop longues pour une URL)
-async function sparql(pointAcces, requete) {
-  const reponse = await fetch(pointAcces, {
-    method: 'POST',
-    headers: { 'Accept': 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ query: requete }),
-  });
-  if (!reponse.ok) throw new Error('Réponse ' + reponse.status);
-  return (await reponse.json()).results.bindings;
+// ---------------------------------------------------------------------
+// Journal des requêtes : chaque requête envoyée par la page y est notée
+// (nom, service, état, durée, nombre de résultats, texte exact envoyé).
+// Le panneau « Requêtes SPARQL » l'affiche.
+// ---------------------------------------------------------------------
+const journal = [];
+function noter(entree) {
+  entree.id = journal.length;
+  entree.debut = performance.now();
+  entree.etat = 'en cours';
+  journal.push(entree);
+  journalChange(entree);
+  return entree;
+}
+function terminer(entree, etat, details) {
+  Object.assign(entree, details, { etat, duree: Math.round(performance.now() - entree.debut) });
+  journalChange(entree);
+}
+let journalChange = () => {};   // remplacée plus bas par la mise à jour du panneau
+
+// Envoie une requête SPARQL en POST (les requêtes sont trop longues pour une URL).
+// Toutes les requêtes SPARQL de la page passent par ici, pour être notées dans le journal.
+async function envoyerSparql(nom, pointAcces, texte) {
+  const entree = noter({ type: 'sparql', nom, pointAcces, texte });
+  try {
+    const reponse = await fetch(pointAcces, {
+      method: 'POST',
+      headers: { 'Accept': 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ query: texte }),
+    });
+    if (!reponse.ok) throw Object.assign(new Error('Réponse ' + reponse.status), { code: reponse.status });
+    const lignes = (await reponse.json()).results.bindings;
+    terminer(entree, 'réussie', { lignes: lignes.length });
+    return lignes;
+  } catch (erreur) {
+    terminer(entree, 'erreur', { code: erreur.code || 'réseau' });
+    throw erreur;
+  }
 }
 
 // =====================================================================
@@ -211,7 +240,7 @@ async function chargerCouche(c, essai = 1) {
   try {
     // 1. lire le fichier .rq ; 2. l'envoyer à Wikidata
     const requete = await lireFichier(c.fichier);
-    const lignes = await sparql(WIKIDATA, requete);
+    const lignes = await envoyerSparql(c.nom, WIKIDATA, requete);
 
     // 3. transformer chaque ligne de résultat en point
     c.points = [];
@@ -620,7 +649,11 @@ function fermerFiche() {
   carte.removeLayer(anneau);
   selection = null;
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerFiche(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!panneauRequetes.hidden) fermerPanneauRequetes();
+  else fermerFiche();
+});
 
 // Résumé : les premières lignes de l'article Wikipédia (API REST de Wikipédia)
 async function chargerResume(p) {
@@ -629,8 +662,18 @@ async function chargerResume(p) {
   try {
     const url = new URL(p.lien);
     const titre = decodeURIComponent(url.pathname.split('/wiki/')[1]);
-    const r = await fetch(`https://${url.host}/api/rest_v1/page/summary/${encodeURIComponent(titre)}`);
-    const donnees = await r.json();
+    const adresse = `https://${url.host}/api/rest_v1/page/summary/${encodeURIComponent(titre)}`;
+    const entree = noter({ type: 'api', nom: 'Résumé Wikipédia : ' + p.titre, pointAcces: adresse, texte: 'GET ' + adresse });
+    let donnees;
+    try {
+      const r = await fetch(adresse);
+      if (!r.ok) throw Object.assign(new Error('Réponse ' + r.status), { code: r.status });
+      donnees = await r.json();
+      terminer(entree, 'réussie', { lignes: donnees.extract ? 1 : 0 });
+    } catch (erreur) {
+      terminer(entree, 'erreur', { code: erreur.code || 'réseau' });
+      throw erreur;
+    }
     if (selection !== p || !donnees.extract) return;
     const texte = donnees.extract.length > 420 ? donnees.extract.slice(0, 420).replace(/\s+\S*$/, '') + '…' : donnees.extract;
     zone.textContent = texte;
@@ -689,13 +732,13 @@ async function chargerOuvragesBnF(p) {
     etat.erreur = true; afficher(); return;
   }
   // 1. Le total : affiché dès qu'il arrive
-  sparql(BNF, modeleNombre.replace(URI_EXEMPLE, `<${uri}>`))
+  envoyerSparql('Ouvrages BnF (total) : ' + p.titre, BNF, modeleNombre.replace(URI_EXEMPLE, `<${uri}>`))
     .then(l => { etat.total = l.length ? +l[0].nombre.value : 0; afficher(); })
     .catch(() => { /* pas de total : on affichera seulement les titres */ });
   // 2. Les titres : au bout de 15 s sans réponse, on prévient que data.bnf.fr est lent
   const minuteurLent = setTimeout(() => { etat.lent = true; afficher(); }, DELAI_BNF_LENT);
   try {
-    etat.lignes = await sparql(BNF, modeleTitres.replace(URI_EXEMPLE, `<${uri}>`));
+    etat.lignes = await envoyerSparql('Ouvrages BnF (titres) : ' + p.titre, BNF, modeleTitres.replace(URI_EXEMPLE, `<${uri}>`));
   } catch (e) {
     etat.erreur = true;
   }
@@ -805,6 +848,115 @@ zoneSuggestions.addEventListener('pointerdown', e => {
 });
 // Un clic ailleurs ferme la liste
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#recherche')) fermerSuggestions(); });
+
+// =====================================================================
+// Panneau « Requêtes SPARQL » : le journal des requêtes envoyées
+// =====================================================================
+
+const boutonRequetes = document.getElementById('boutonRequetes');
+const badgeRequetes = document.getElementById('badgeRequetes');
+const panneauRequetes = document.getElementById('panneauRequetes');
+const listeJournal = document.getElementById('journal');
+
+// Nom lisible du service interrogé
+function nomService(entree) {
+  if (entree.type === 'api') return 'Wikipédia (API, pas du SPARQL)';
+  return entree.pointAcces === BNF ? 'data.bnf.fr' : 'Wikidata';
+}
+
+// Adresse qui ouvre la requête dans l'éditeur du service, préremplie
+function adresseEditeur(entree) {
+  if (entree.type === 'api') return entree.pointAcces;
+  if (entree.pointAcces === BNF) return 'https://data.bnf.fr/sparql?qtxt=' + encodeURIComponent(entree.texte);
+  return 'https://query-next.wikidata.org/#' + encodeURIComponent(entree.texte);
+}
+
+// Coloration légère du texte SPARQL : mots-clés, variables, adresses, textes, commentaires
+const MOTS_CLES = 'PREFIX|SELECT|DISTINCT|WHERE|OPTIONAL|FILTER|NOT EXISTS|EXISTS|BIND|AS|VALUES|UNION|GROUP BY|ORDER BY|LIMIT|SERVICE|COUNT|SAMPLE|MIN|MAX|DESC|ASC|IRI|CONCAT|STR|YEAR|COALESCE|BOUND|REPLACE|IF|SUM';
+const MOTIF_SPARQL = new RegExp(`(<[^\\s<>]*>)|("(?:[^"\\\\]|\\\\.)*")|(#[^\\n]*)|([?$][A-Za-z_]\\w*)|\\b(${MOTS_CLES})\\b`, 'g');
+function colorer(texte) {
+  let html = '', dernier = 0, m;
+  MOTIF_SPARQL.lastIndex = 0;
+  while ((m = MOTIF_SPARQL.exec(texte))) {
+    html += echapper(texte.slice(dernier, m.index));
+    const classe = m[1] ? 'iri' : m[2] ? 'chaine' : m[3] ? 'com' : m[4] ? 'var' : 'cle';
+    html += `<span class="${classe}">${echapper(m[0])}</span>`;
+    dernier = m.index + m[0].length;
+  }
+  return html + echapper(texte.slice(dernier));
+}
+
+// Crée la ligne d'une requête dans le panneau (une seule fois), puis la met à jour
+function ligneJournal(entree) {
+  if (!entree.el) {
+    const li = document.createElement('li');
+    li.className = 'requete';
+    li.innerHTML = `
+      <div class="enteteRequete">
+        <span class="etat"></span>
+        <span class="nomRequete">${echapper(entree.nom)}</span>
+        <span class="service">${nomService(entree)}</span>
+      </div>
+      <div class="mesures"></div>
+      <details>
+        <summary>${entree.type === 'api' ? 'Voir l\'adresse appelée' : 'Voir la requête envoyée'}</summary>
+        <pre><code>${entree.type === 'api' ? echapper(entree.texte) : colorer(entree.texte)}</code></pre>
+      </details>
+      <div class="actionsRequete">
+        <button type="button" class="copier">Copier</button>
+        <a href="${echapper(adresseEditeur(entree))}" target="_blank" rel="noopener">${entree.type === 'api' ? 'Ouvrir l\'adresse' : 'Ouvrir dans l\'éditeur'} ↗</a>
+      </div>`;
+    li.querySelector('.copier').onclick = e => copier(entree.texte, e.currentTarget);
+    entree.el = li;
+    listeJournal.appendChild(li);
+  }
+  const li = entree.el;
+  li.dataset.etat = entree.etat;
+  li.querySelector('.etat').textContent = entree.etat === 'en cours' ? '…' : entree.etat === 'réussie' ? '✓' : '✗';
+  li.querySelector('.etat').title = entree.etat;
+  li.querySelector('.mesures').textContent = entree.etat === 'en cours'
+    ? 'en cours…'
+    : entree.etat === 'réussie'
+      ? `réussie · ${entree.duree} ms · ${entree.lignes} résultat${entree.lignes > 1 ? 's' : ''}`
+      : `erreur (${entree.code}) · ${entree.duree} ms`;
+}
+
+// Le badge du bouton indique le nombre de requêtes en cours
+function majBadge() {
+  const enCours = journal.filter(e => e.etat === 'en cours').length;
+  badgeRequetes.hidden = enCours === 0;
+  badgeRequetes.textContent = enCours;
+  boutonRequetes.setAttribute('aria-label', `Requêtes SPARQL : ${journal.length} envoyées, ${enCours} en cours`);
+}
+
+journalChange = entree => { ligneJournal(entree); majBadge(); };
+journal.forEach(e => journalChange(e));   // requêtes notées avant que le panneau soit prêt
+
+// Copie dans le presse-papiers
+async function copier(texte, bouton) {
+  try {
+    await navigator.clipboard.writeText(texte);
+  } catch (e) {
+    // Repli si le presse-papiers est refusé : on sélectionne le texte dans une zone temporaire
+    const zone = Object.assign(document.createElement('textarea'), { value: texte });
+    document.body.appendChild(zone); zone.select(); document.execCommand('copy'); zone.remove();
+  }
+  bouton.textContent = 'Copié ✓';
+  setTimeout(() => { bouton.textContent = 'Copier'; }, 1500);
+}
+
+function ouvrirPanneauRequetes() {
+  panneauRequetes.hidden = false;
+  boutonRequetes.setAttribute('aria-expanded', 'true');
+  document.getElementById('fermerRequetes').focus();
+}
+function fermerPanneauRequetes() {
+  panneauRequetes.hidden = true;
+  boutonRequetes.setAttribute('aria-expanded', 'false');
+  boutonRequetes.focus();
+}
+boutonRequetes.addEventListener('click', () => panneauRequetes.hidden ? ouvrirPanneauRequetes() : fermerPanneauRequetes());
+document.getElementById('fermerRequetes').addEventListener('click', fermerPanneauRequetes);
 
 // =====================================================================
 // Démarrage

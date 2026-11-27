@@ -64,6 +64,48 @@ header p { margin: 4px 0 6px; font-size: .78rem; color: var(--ivoire-doux); }
 .pastilles { display: inline-flex; gap: 3px; flex: none; }
 .pastilles .pastille { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
 
+/* Bouton et panneau « Requêtes SPARQL » */
+.liensEntete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#boutonRequetes { display: inline-flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--ivoire);
+  background: rgba(234,229,217,.06); border: 1px solid var(--verre-bord); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+#boutonRequetes:hover, #boutonRequetes:focus-visible { border-color: var(--ambre); color: var(--ambre); outline: none; }
+#boutonRequetes [aria-hidden] { color: var(--ambre); font-family: ui-monospace, monospace; }
+.badgeRequetes { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--ambre); color: var(--nuit); font-weight: 600; font-size: .7rem; text-align: center; }
+#panneauRequetes { position: fixed; left: 16px; top: 16px; bottom: 16px; width: min(600px, calc(100vw - 32px)); z-index: 1300;
+  display: flex; flex-direction: column; padding: 12px 16px; background: rgba(16,23,30,.94); }
+#panneauRequetes[hidden] { display: none; }
+.entetePanneau { display: flex; justify-content: space-between; align-items: center; }
+.entetePanneau h2 { margin: 0; font-family: Cinzel, serif; font-size: 1rem; letter-spacing: .04em; }
+#fermerRequetes { background: none; border: 0; color: var(--ivoire); font-size: 22px; cursor: pointer; }
+#panneauRequetes .explication { font-size: .78rem; color: var(--ivoire-doux); margin: 6px 0 10px; }
+#journal { list-style: none; margin: 0; padding: 0 6px 0 0; overflow-y: auto; flex: 1; min-height: 0; }
+#journal, .requete pre { scrollbar-width: thin; scrollbar-color: rgba(234,229,217,.3) transparent; }
+.requete { border-top: 1px solid var(--verre-bord); padding: 10px 0; }
+.enteteRequete { display: flex; align-items: center; gap: 8px; }
+.requete .etat { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; flex: none;
+  background: rgba(234,229,217,.12); }
+.requete[data-etat="réussie"] .etat { background: #3d6b4a; }
+.requete[data-etat="erreur"] .etat { background: #8a3b2e; }
+.requete[data-etat="en cours"] .etat { background: rgba(242,197,92,.3); }
+.nomRequete { flex: 1; min-width: 0; font-size: .86rem; }
+.service { font-size: .7rem; color: var(--ambre); border: 1px solid rgba(242,197,92,.4); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.mesures { font-size: .75rem; color: var(--ivoire-doux); margin: 4px 0 0 26px; font-variant-numeric: tabular-nums; }
+.requete[data-etat="erreur"] .mesures { color: #ffb3a3; }
+.requete details { margin: 6px 0 0 26px; }
+.requete summary { cursor: pointer; font-size: .76rem; color: var(--ivoire-doux); }
+.requete summary:hover { color: var(--ambre); }
+.requete pre { margin: 6px 0 0; max-height: 320px; overflow: auto; background: rgba(0,0,0,.35); border: 1px solid var(--verre-bord);
+  border-radius: 8px; padding: 10px; font: .72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ivoire); white-space: pre; }
+.requete .cle { color: #F2C55C; font-weight: 600; }
+.requete .var { color: #9fd0e0; }
+.requete .iri { color: #b9c7a5; }
+.requete .chaine { color: #e8a87c; }
+.requete .com { color: rgba(234,229,217,.45); font-style: italic; }
+.actionsRequete { display: flex; gap: 8px; margin: 8px 0 0 26px; }
+.actionsRequete button, .actionsRequete a { font: inherit; font-size: .74rem; color: var(--ivoire); text-decoration: none; background: rgba(234,229,217,.05);
+  border: 1px solid var(--verre-bord); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+.actionsRequete button:hover, .actionsRequete a:hover { border-color: var(--ambre); color: var(--ambre); }
+
 /* Couches */
 #couches { position: fixed; left: 16px; bottom: 182px; z-index: 1000; width: 270px; padding: 8px; }
 #replierCouches { display: none; }
@@ -134,6 +176,7 @@ header p { margin: 4px 0 6px; font-size: .78rem; color: var(--ivoire-doux); }
 
 /* ---------- Petits écrans ---------- */
 @media (max-width: 820px) {
+  #panneauRequetes { inset: 0; width: auto; border-radius: 0; }
   header { left: 10px; right: 10px; top: 10px; max-width: none; padding: 10px 14px; }
   header p { display: none; }
   #recherche { margin-top: 8px; }
