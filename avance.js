@@ -112,7 +112,7 @@ const carte = L.map('carte', { zoomControl: false, preferCanvas: true, zoomSnap:
 
 // Règle la carte sur une zone : vue de départ, bords qu'on ne peut pas dépasser
 // en faisant glisser, et dézoom maximal (toute la zone à l'écran, pas plus).
-// On pourra la rappeler avec une autre zone (monde, continent, pays).
+// Elle est rappelée quand la taille de la fenêtre change.
 let zoneActive = null;
 function appliquerZone(zone, recentrer = true) {
   zoneActive = zone;
@@ -295,9 +295,14 @@ function pastilles(p) {
   return couchesVisibles(p).map(c => `<span class="pastille" style="background:${c.couleur};color:${c.couleur}" title="${c.nom}"></span>`).join('');
 }
 
-// Un événement est visible si sa couche est cochée et son année dans la période
+// Un événement est dans la période si son année est entre debut et fin (inclus)
+function dansPeriode(p) {
+  return p.annee >= debut && p.annee <= fin;
+}
+// Un événement est visible si sa couche est cochée et son année dans la période.
+// C'est la seule règle de visibilité : carte, compteurs, recherche et listes l'utilisent.
 function estVisible(p) {
-  return p.couche.actif && p.annee >= debut && p.annee <= fin;
+  return p.couche.actif && dansPeriode(p);
 }
 
 // Événements visibles au même endroit que p (p compris), chacun une seule fois,
@@ -344,9 +349,8 @@ function rafraichir() {
   for (const c of COUCHES) {
     let nbPeriode = 0;
     for (const p of c.points) {
-      const dansPeriode = p.annee >= debut && p.annee <= fin;
-      if (dansPeriode) nbPeriode++;
-      const visible = c.actif && dansPeriode;
+      if (dansPeriode(p)) nbPeriode++;   // le compteur de la couche ignore la case cochée
+      const visible = estVisible(p);
       if (visible) visibles.add(p.evenement || p);
       if (visible && !carte.hasLayer(p.marqueur)) p.marqueur.addTo(carte);
       if (!visible && carte.hasLayer(p.marqueur)) carte.removeLayer(p.marqueur);
@@ -692,10 +696,7 @@ function normaliser(texte) {
 
 // Événements visibles en ce moment sur la carte
 function evenementsVisibles() {
-  const liste = [];
-  for (const c of COUCHES) if (c.actif) for (const p of c.points)
-    if (p.annee >= debut && p.annee <= fin) liste.push(p);
-  return liste;
+  return COUCHES.flatMap(c => c.points.filter(estVisible));
 }
 
 // Met en valeur (en ambre) la partie du titre qui correspond à la recherche
