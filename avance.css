@@ -15,6 +15,8 @@ button { font: inherit; }
 #carte { position: fixed; inset: 0; background: var(--nuit); }
 /* Teinte légère vers le bleu nuit de la palette */
 #carte .leaflet-tile-pane { filter: sepia(.35) hue-rotate(170deg) saturate(1.6) brightness(.95); }
+/* Terre plus foncée que la mer (filtre SVG défini dans avance.html) */
+.fond-base { filter: url(#echangerTerreMer); }
 .leaflet-container { font-family: Inter, sans-serif; background: var(--nuit); }
 .leaflet-control-attribution { background: rgba(16,23,30,.7) !important; color: var(--ivoire-doux) !important; }
 .leaflet-control-attribution a { color: var(--ambre) !important; }

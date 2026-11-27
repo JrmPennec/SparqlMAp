@@ -101,6 +101,7 @@ L.control.zoom({ position: 'topright' }).addTo(carte);
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
 L.tileLayer(ESRI + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
   maxZoom: 18, maxNativeZoom: 16,
+  className: 'fond-base',   // filtre CSS qui échange les tons de la terre et de la mer
   attribution: 'Fond Esri, HERE, Garmin, © contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Données <a href="https://www.wikidata.org">Wikidata</a>, <a href="https://data.bnf.fr">BnF</a>',
 }).addTo(carte);
 L.tileLayer(ESRI + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
