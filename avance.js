@@ -594,7 +594,7 @@ function choisir(p) {
   const ici = visiblesIci(p);
   fiche.innerHTML = `
     <div class="entete"><span>Focus</span><button id="fermer" type="button" aria-label="Fermer la fiche">×</button></div>
-    ${p.image ? `<img class="gravure" src="${echapper(p.image)}" alt="">` : ''}
+    ${p.image ? `<img class="gravure" src="${echapper(p.image)}" alt="" onerror="this.remove()">` : ''}
     <div class="corps">
       ${[...new Set(p.memes.map(m => m.couche))].map(k => `<span class="etiquette" style="--c:${k.couleur}">${pictogramme(k)} ${k.nom}</span>`).join(' ')}
       <h3>${echapper(p.titre)}</h3>
@@ -648,6 +648,7 @@ function lireModelesBnF() {
     .catch(e => { modelesBnF = null; throw e; });   // en cas d'échec, on réessaiera au prochain clic
   return modelesBnF;
 }
+const DELAI_BNF_LENT = 15000;   // ms avant d'afficher « data.bnf.fr est lent »
 async function chargerOuvragesBnF(p) {
   const zone = document.getElementById('bnf');
   if (!p.idBnF) {
@@ -655,29 +656,51 @@ async function chargerOuvragesBnF(p) {
     return;
   }
   const uri = 'http://data.bnf.fr/ark:/12148/cb' + p.idBnF;
-  zone.innerHTML = '<h4>Ouvrages à la BnF</h4><span class="discret">Recherche dans data.bnf.fr…</span>';
-  try {
-    const [modeleTitres, modeleNombre] = await lireModelesBnF();
-    const [lignes, nombre] = await Promise.all([
-      sparql(BNF, modeleTitres.replace(URI_EXEMPLE, `<${uri}>`)),
-      sparql(BNF, modeleNombre.replace(URI_EXEMPLE, `<${uri}>`)),
-    ]);
-    if (selection !== p) return;
-    const total = nombre.length ? +nombre[0].nombre.value : lignes.length;
-    if (!lignes.length) {
-      zone.innerHTML = `<h4>Ouvrages à la BnF</h4><span class="discret">Aucun ouvrage trouvé.</span>
-        <a href="${uri}" target="_blank" rel="noopener">Notice data.bnf.fr ↗</a>`;
-      return;
+  const notice = texte => `<a href="${uri}" target="_blank" rel="noopener">${texte} ↗</a>`;
+
+  // L'encart se construit en plusieurs temps : d'abord le total (rapide),
+  // puis les titres (data.bnf.fr met parfois de 2 à 25 s à les renvoyer).
+  const etat = { total: null, lignes: null, lent: false, erreur: false };
+  function afficher() {
+    if (selection !== p) return;   // un autre événement a été choisi entre-temps
+    const titre = `<h4>Ouvrages à la BnF${etat.total !== null ? ' · ' + etat.total : ''}</h4>`;
+    let corps;
+    if (etat.lignes && etat.lignes.length) {
+      corps = '<ul>' + etat.lignes.slice(0, NB_OUVRAGES).map(l =>
+        `<li><a href="${echapper(l.lien ? l.lien.value : uri)}" target="_blank" rel="noopener">${echapper(l.titre.value)}</a>${l.date ? ` <span class="discret">(${echapper(l.date.value)})</span>` : ''}</li>`).join('') + '</ul>'
+        + (etat.total > NB_OUVRAGES ? notice('Voir tout sur data.bnf.fr') : '');
+    } else if (etat.lignes || etat.total === 0) {
+      corps = `<span class="discret">Aucun ouvrage trouvé.</span> ${notice('Notice data.bnf.fr')}`;
+    } else if (etat.erreur) {
+      corps = `<span class="discret">data.bnf.fr ne répond pas.</span> ${notice('Ouvrir la notice')}`;
+    } else if (etat.lent) {
+      corps = `<span class="discret">data.bnf.fr est lent, les titres arrivent…</span> ${notice('Ouvrir la notice')}`;
+    } else {
+      corps = '<span class="discret">Recherche dans data.bnf.fr…</span>';
     }
-    const premiers = lignes.slice(0, NB_OUVRAGES).map(l =>
-      `<li><a href="${echapper(l.lien ? l.lien.value : uri)}" target="_blank" rel="noopener">${echapper(l.titre.value)}</a>${l.date ? ` <span class="discret">(${echapper(l.date.value)})</span>` : ''}</li>`).join('');
-    zone.innerHTML = `<h4>Ouvrages à la BnF · ${total}</h4><ul>${premiers}</ul>
-      ${total > NB_OUVRAGES ? `<a href="${uri}" target="_blank" rel="noopener">Voir tout sur data.bnf.fr ↗</a>` : ''}`;
-  } catch (e) {
-    if (selection !== p) return;
-    zone.innerHTML = `<h4>Ouvrages à la BnF</h4><span class="discret">data.bnf.fr ne répond pas.</span>
-      <a href="${uri}" target="_blank" rel="noopener">Ouvrir la notice ↗</a>`;
+    zone.innerHTML = titre + corps;
   }
+  afficher();
+
+  let modeleTitres, modeleNombre;
+  try {
+    [modeleTitres, modeleNombre] = await lireModelesBnF();
+  } catch (e) {
+    etat.erreur = true; afficher(); return;
+  }
+  // 1. Le total : affiché dès qu'il arrive
+  sparql(BNF, modeleNombre.replace(URI_EXEMPLE, `<${uri}>`))
+    .then(l => { etat.total = l.length ? +l[0].nombre.value : 0; afficher(); })
+    .catch(() => { /* pas de total : on affichera seulement les titres */ });
+  // 2. Les titres : au bout de 15 s sans réponse, on prévient que data.bnf.fr est lent
+  const minuteurLent = setTimeout(() => { etat.lent = true; afficher(); }, DELAI_BNF_LENT);
+  try {
+    etat.lignes = await sparql(BNF, modeleTitres.replace(URI_EXEMPLE, `<${uri}>`));
+  } catch (e) {
+    etat.erreur = true;
+  }
+  clearTimeout(minuteurLent);
+  afficher();
 }
 
 // =====================================================================
