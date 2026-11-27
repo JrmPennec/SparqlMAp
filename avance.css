@@ -180,7 +180,8 @@ header p { margin: 4px 0 6px; font-size: .78rem; color: var(--ivoire-doux); }
   header { left: 10px; right: 10px; top: 10px; max-width: none; padding: 10px 14px; }
   header p { display: none; }
   #recherche { margin-top: 8px; }
-  #couches { left: 10px; right: auto; top: 140px; bottom: auto; width: auto; max-width: calc(100vw - 20px); }
+  /* --bas-entete : bas de l'en-tête + 8 px, calculé par avance.js (l'en-tête change de hauteur selon l'écran) */
+  #couches { left: 10px; right: auto; top: var(--bas-entete, 150px); bottom: auto; width: auto; max-width: calc(100vw - 20px); }
   #replierCouches { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--ivoire); padding: 4px 8px; cursor: pointer; }
   #replierCouches::after { content: " ▾"; color: var(--ambre); }
   #couches.replie #listeCouches, #couches.replie #total { display: none; }
@@ -193,7 +194,7 @@ header p { margin: 4px 0 6px; font-size: .78rem; color: var(--ivoire-doux); }
   .periodes { order: 3; flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; }
   .periodes::-webkit-scrollbar { display: none; }
   #histo { height: 82px; }
-  .leaflet-top.leaflet-right { top: 140px; }
+  .leaflet-top.leaflet-right { top: var(--bas-entete, 150px); }
 }
 
 /* ---------- Écrans peu hauts (téléphone en paysage) ----------
@@ -205,7 +206,7 @@ header p { margin: 4px 0 6px; font-size: .78rem; color: var(--ivoire-doux); }
   header p { display: none; }
   #recherche { margin-top: 6px; }
   #champRecherche { padding-top: 6px; padding-bottom: 6px; }
-  #couches { left: 8px; right: auto; top: 112px; bottom: auto; width: auto; max-width: 300px; max-height: calc(100vh - 230px); overflow-y: auto; padding: 4px; }
+  #couches { left: 8px; right: auto; top: var(--bas-entete, 120px); bottom: auto; width: auto; max-width: 300px; max-height: calc(100vh - 230px); overflow-y: auto; padding: 4px; }
   #replierCouches { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--ivoire); padding: 4px 8px; cursor: pointer; }
   #replierCouches::after { content: " ▾"; color: var(--ambre); }
   #couches.replie #listeCouches, #couches.replie #total { display: none; }

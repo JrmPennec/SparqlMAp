@@ -213,6 +213,16 @@ document.getElementById('replierCouches').addEventListener('click', e => {
 // (aussi sur un écran peu haut : téléphone en paysage)
 if (matchMedia('(max-width: 820px), (max-height: 500px)').matches) panneauCouches.classList.add('replie');
 
+// Sur petit écran, le panneau des couches et les boutons de zoom se placent juste
+// sous l'en-tête, dont la hauteur varie (titre sur une ou deux lignes, etc.)
+function placerSousEntete() {
+  const entete = document.querySelector('header');
+  document.documentElement.style.setProperty('--bas-entete', (entete.offsetTop + entete.offsetHeight + 8) + 'px');
+}
+placerSousEntete();
+document.fonts.ready.then(placerSousEntete);   // les polices du titre peuvent changer sa hauteur
+window.addEventListener('resize', placerSousEntete);
+
 // Met à jour le compteur (ou l'état de chargement) d'une couche
 function afficherEtatCouche(c, nbPeriode) {
   const zone = c.el.querySelector('.nb');
