@@ -1,0 +1,25 @@
+# Événements des 6 couches qui ont un identifiant BnF (P268)
+# Point d'accès : https://query-next.wikidata.org/sparql
+# Sert à faire le pont Wikidata -> BnF (voir 08_bnf_ouvrages.rq)
+PREFIX wd:       <http://www.wikidata.org/entity/>
+PREFIX wdt:      <http://www.wikidata.org/prop/direct/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX bd:       <http://www.bigdata.com/rdf#>
+PREFIX rdfs:     <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?e ?titre ?idBnF ?arkBnF WHERE {
+  VALUES ?classe { wd:Q178561 wd:Q188055 wd:Q645883 wd:Q2223653 wd:Q3199915
+                   wd:Q131569 wd:Q1078765 wd:Q744913 wd:Q175331
+                   wd:Q124757 wd:Q124734 wd:Q10931 }
+  ?e wdt:P31/wdt:P279* ?classe ;
+     wdt:P17 wd:Q142 ;
+     wdt:P268 ?idBnF .                 # identifiant BnF, ex. "16647574g"
+  # L'URI data.bnf.fr se construit à partir de l'identifiant
+  BIND(IRI(CONCAT("http://data.bnf.fr/ark:/12148/cb", ?idBnF)) AS ?arkBnF)
+  SERVICE wikibase:label {
+    bd:serviceParam wikibase:language "fr,en" .
+    ?e rdfs:label ?titre .
+  }
+}
+GROUP BY ?e ?titre ?idBnF ?arkBnF
+ORDER BY ?titre

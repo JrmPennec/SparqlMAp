@@ -1,0 +1,17 @@
+# Ouvrages de la BnF dont le sujet est un événement donné
+# Point d'accès : https://data.bnf.fr/sparql
+# Exemple : la bataille d'Auray (1364), identifiant BnF 16647574g.
+# Pour un autre événement, remplacer l'URI par son ?arkBnF
+# (obtenu avec 07_evenements_avec_bnf.rq).
+PREFIX dcterms: <http://purl.org/dc/terms/>
+
+SELECT ?titre ?date ?lien WHERE {
+  # Triplet clé : l'œuvre a pour sujet (dcterms:subject) le concept BnF
+  ?oeuvre dcterms:subject <http://data.bnf.fr/ark:/12148/cb16647574g> ;
+          dcterms:title ?titre .
+  OPTIONAL { ?oeuvre dcterms:date ?date }
+  # Lien vers la notice du catalogue général de la BnF
+  BIND(IRI(REPLACE(STR(?oeuvre), "^http://data.bnf.fr/(ark:/12148/[^#]+)#about$",
+                   "https://catalogue.bnf.fr/$1")) AS ?lien)
+}
+ORDER BY DESC(?date)

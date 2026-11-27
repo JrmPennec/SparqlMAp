@@ -1,0 +1,34 @@
+# Couche « Révoltes et révolutions » : émeutes, rébellions et révolutions en France métropolitaine
+# Point d'accès : https://query-next.wikidata.org/sparql
+# Colonnes pour Sgvizler2 (leaflet.visualization.Map) : ?coord ?titre ?texte ?lien ?image
+# Explication ligne par ligne : requetes/README.md
+PREFIX wd:       <http://www.wikidata.org/entity/>
+PREFIX wdt:      <http://www.wikidata.org/prop/direct/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX bd:       <http://www.bigdata.com/rdf#>
+PREFIX rdfs:     <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX schema:   <http://schema.org/>
+PREFIX geof:     <http://www.opengis.net/def/function/geosparql/>
+
+SELECT ?coord ?titre ?texte ?lien ?image WHERE {
+  {
+    SELECT ?e (SAMPLE(?c) AS ?coord) (MIN(?d) AS ?date) (SAMPLE(?img) AS ?image)
+    WHERE {
+      # Types : émeute (Q124757), rébellion (Q124734), révolution (Q10931)
+      VALUES ?classe { wd:Q124757 wd:Q124734 wd:Q10931 }
+      ?e wdt:P31/wdt:P279* ?classe ;                            # type ou sous-type
+         wdt:P17 wd:Q142 .                                     # pays = France
+      { ?e wdt:P585 ?d } UNION { ?e wdt:P580 ?d }              # date
+      { ?e wdt:P625 ?c } UNION { ?e wdt:P276/wdt:P625 ?c }     # coordonnées, directes ou via le lieu
+      FILTER(geof:longitude(?c) > -5.5 && geof:longitude(?c) < 9.8 &&
+             geof:latitude(?c)  > 41.2 && geof:latitude(?c)  < 51.2)   # France métropolitaine
+      OPTIONAL { ?e wdt:P18 ?img }                             # image
+    }
+    GROUP BY ?e                                                # une ligne par événement
+  }
+  OPTIONAL { ?article schema:about ?e ; schema:isPartOf <https://fr.wikipedia.org/> }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en" . ?e rdfs:label ?titre . }
+  BIND(CONCAT("Révolte - année ", STR(YEAR(?date))) AS ?texte)
+  BIND(COALESCE(?article, ?e) AS ?lien)
+}
+ORDER BY ?date
