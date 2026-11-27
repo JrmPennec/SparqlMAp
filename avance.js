@@ -93,7 +93,37 @@ async function sparql(pointAcces, requete) {
 // La carte
 // =====================================================================
 
-const carte = L.map('carte', { zoomControl: false, preferCanvas: true }).setView([46.5, 2.6], 6);
+// Zone couverte par les requêtes. Elle doit correspondre au FILTER des
+// fichiers requetes/01..06 (cadre de la France métropolitaine).
+// C'est le seul endroit où elle est définie.
+const ZONE = { ouest: -5.5, est: 9.8, sud: 41.2, nord: 51.2 };
+
+// zoomSnap 0,25 : niveaux de zoom par quarts, pour que le dézoom maximal
+// colle au plus près de la zone (avec des niveaux entiers, le palier suivant
+// montrerait presque toute l'Europe).
+const carte = L.map('carte', { zoomControl: false, preferCanvas: true, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120 });
+
+// Règle la carte sur une zone : vue de départ, bords qu'on ne peut pas dépasser
+// en faisant glisser, et dézoom maximal (toute la zone à l'écran, pas plus).
+// On pourra la rappeler avec une autre zone (monde, continent, pays).
+let zoneActive = null;
+function appliquerZone(zone, recentrer = true) {
+  zoneActive = zone;
+  const cadre = L.latLngBounds([zone.sud, zone.ouest], [zone.nord, zone.est]);
+  carte.setMaxBounds(cadre.pad(0.10));         // petite marge de 10 % autour de la zone
+  carte.options.maxBoundsViscosity = 1;        // bord « dur » : impossible de sortir de la zone
+  // La frise cache le bas de l'écran : on compte sa hauteur pour que toute la zone
+  // reste visible au-dessus d'elle (sinon la Corse serait cachée au dézoom maximal).
+  const hauteurFrise = document.getElementById('frise').offsetHeight + 16;
+  // Niveau où toute la zone tient dans la partie visible (arrondi vers le bas)
+  const zoomMin = carte.getBoundsZoom(cadre, false, L.point(0, hauteurFrise));
+  carte.setMinZoom(zoomMin);                   // la molette, le pincement et le bouton « − » s'arrêtent là
+  if (recentrer) carte.fitBounds(cadre, { paddingBottomRight: [0, hauteurFrise] });
+  else if (carte.getZoom() < zoomMin) carte.setZoom(zoomMin);
+}
+appliquerZone(ZONE);
+// Sur un autre écran (rotation du téléphone, fenêtre redimensionnée), on recalcule le dézoom maximal
+window.addEventListener('resize', () => appliquerZone(zoneActive, false));
 L.control.zoom({ position: 'topright' }).addTo(carte);
 // Fond de carte : « gris foncé » d'Esri (sans clé). Il n'a ni relief ni végétation,
 // donc le fond reste uni à tous les niveaux de zoom ; frontières, côtes, routes
