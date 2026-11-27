@@ -13,14 +13,16 @@ PREFIX geof:     <http://www.opengis.net/def/function/geosparql/>
 
 SELECT ?coord ?titre ?texte ?lien ?image ?annee ?evenement ?idBnF WHERE {
   {
-    SELECT ?e (SAMPLE(?c) AS ?coord) (MIN(?d) AS ?date) (SAMPLE(?img) AS ?imageOriginale) (SAMPLE(?bnf) AS ?idBnF)
+    # MIN (et non SAMPLE) : si l'événement a plusieurs coordonnées, on garde toujours la même
+    SELECT ?e (MIN(?c) AS ?coord) (MIN(?d) AS ?date) (SAMPLE(?img) AS ?imageOriginale) (SAMPLE(?bnf) AS ?idBnF)
     WHERE {
       # Types : attaque terroriste (Q2223653), massacre (Q3199915)
       VALUES ?classe { wd:Q2223653 wd:Q3199915 }
       ?e wdt:P31/wdt:P279* ?classe ;                            # type ou sous-type
          wdt:P17 wd:Q142 .                                     # pays = France
       { ?e wdt:P585 ?d } UNION { ?e wdt:P580 ?d }              # date
-      { ?e wdt:P625 ?c } UNION { ?e wdt:P276/wdt:P625 ?c }     # coordonnées, directes ou via le lieu
+      { ?e wdt:P625 ?c }                                       # coordonnées de l'événement
+      UNION { ?e wdt:P276 ?lieu . ?lieu wdt:P625 ?c ; wdt:P17 wd:Q142 . }   # ou celles d'un lieu situé en France
       FILTER(geof:longitude(?c) > -5.5 && geof:longitude(?c) < 9.8 &&
              geof:latitude(?c)  > 41.2 && geof:latitude(?c)  < 51.2)   # France métropolitaine
       OPTIONAL { ?e wdt:P18 ?img }                             # image

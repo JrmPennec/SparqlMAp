@@ -32,7 +32,12 @@
   <header class="verre">
     <h1>Événements historiques en France</h1>
     <p>Données Wikidata interrogées en direct (SPARQL), ouvrages de la BnF au clic.</p>
-    <a class="lienPage" href="index.html">← Prototype Sgvizler2</a>
+    <div class="liensEntete">
+      <a class="lienPage" href="index.html">← Prototype Sgvizler2</a>
+      <button id="boutonRequetes" type="button" aria-haspopup="dialog" aria-controls="panneauRequetes" aria-expanded="false">
+        <span aria-hidden="true">{ }</span> Requêtes SPARQL <span id="badgeRequetes" class="badgeRequetes" hidden>0</span>
+      </button>
+    </div>
     <div id="recherche">
       <input id="champRecherche" type="search" autocomplete="off" spellcheck="false"
              placeholder="Rechercher un événement…" aria-label="Rechercher un événement parmi ceux affichés"
@@ -48,6 +53,17 @@
   </aside>
 
   <section id="fiche" class="verre" aria-live="polite"></section>
+
+  <!-- Journal des requêtes envoyées par la page (ouvert par le bouton « Requêtes SPARQL ») -->
+  <section id="panneauRequetes" class="verre" role="dialog" aria-labelledby="titreRequetes" hidden>
+    <div class="entetePanneau">
+      <h2 id="titreRequetes">Requêtes envoyées par la page</h2>
+      <button id="fermerRequetes" type="button" aria-label="Fermer le panneau des requêtes">×</button>
+    </div>
+    <p class="explication">Chaque requête est le texte exact envoyé : les 6 couches à Wikidata au chargement,
+      puis, à l'ouverture d'une fiche, les ouvrages à data.bnf.fr (avec l'URI de l'événement) et le résumé Wikipédia.</p>
+    <ol id="journal"></ol>
+  </section>
 
   <footer id="frise" class="verre">
     <div class="ligne">
