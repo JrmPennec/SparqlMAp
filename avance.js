@@ -262,6 +262,8 @@ function rafraichir() {
   document.querySelectorAll('#periodes button').forEach(b =>
     b.classList.toggle('actif', b.dataset.tout ? toutesEpoques : (!toutesEpoques && +b.dataset.d === debut && +b.dataset.f === fin)));
   dessinerFrise();
+  // Si la liste de suggestions est ouverte, elle suit les filtres
+  if (!document.getElementById('suggestions').hidden) mettreAJourSuggestions();
 }
 
 function choisirPeriode(d, f) {
@@ -529,6 +531,112 @@ async function chargerOuvragesBnF(p) {
       <a href="${uri}" target="_blank" rel="noopener">Ouvrir la notice ↗</a>`;
   }
 }
+
+// =====================================================================
+// Recherche : suggestions parmi les événements actuellement affichés
+// (couches cochées ET période choisie sur la frise)
+// =====================================================================
+
+const champ = document.getElementById('champRecherche');
+const zoneSuggestions = document.getElementById('suggestions');
+const MAX_SUGGESTIONS = 8;
+let suggestions = [];   // événements proposés
+let indexActif = -1;    // suggestion surlignée au clavier
+
+// Met en minuscules et retire les accents : « Révolte » -> « revolte »
+function normaliser(texte) {
+  return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+// Événements visibles en ce moment sur la carte
+function evenementsVisibles() {
+  const liste = [];
+  for (const c of COUCHES) if (c.actif) for (const p of c.points)
+    if (p.annee >= debut && p.annee <= fin) liste.push(p);
+  return liste;
+}
+
+// Met en valeur (en ambre) la partie du titre qui correspond à la recherche
+function surligner(titre, recherche) {
+  const i = normaliser(titre).indexOf(recherche);
+  if (i < 0) return echapper(titre);
+  // normaliser() garde la même longueur de texte pour les lettres accentuées courantes
+  return echapper(titre.slice(0, i)) + '<mark>' + echapper(titre.slice(i, i + recherche.length)) + '</mark>' + echapper(titre.slice(i + recherche.length));
+}
+
+function mettreAJourSuggestions() {
+  const recherche = normaliser(champ.value.trim());
+  if (!recherche) return fermerSuggestions();
+
+  // On garde les titres qui contiennent le texte tapé ;
+  // ceux où un mot commence par ce texte passent en premier.
+  const trouves = [];
+  for (const p of evenementsVisibles()) {
+    const titre = normaliser(p.titre);
+    const position = titre.indexOf(recherche);
+    if (position < 0) continue;
+    const debutDeMot = position === 0 || /[\s'’(-]/.test(titre[position - 1]);
+    trouves.push({ p, score: (debutDeMot ? 0 : 1000) + position });
+  }
+  trouves.sort((a, b) => a.score - b.score || a.p.annee - b.p.annee);
+  suggestions = trouves.slice(0, MAX_SUGGESTIONS).map(t => t.p);
+  indexActif = suggestions.length ? 0 : -1;
+
+  if (!suggestions.length) {
+    zoneSuggestions.innerHTML = '<li class="vide">Aucun événement dans les filtres actuels</li>';
+  } else {
+    zoneSuggestions.innerHTML = suggestions.map((p, i) => `
+      <li role="option" id="sugg-${i}" data-i="${i}" aria-selected="${i === indexActif}">
+        <span class="pastille" style="background:${p.couche.couleur};color:${p.couche.couleur}"></span>
+        <span class="titreSugg">${surligner(p.titre, recherche)}</span>
+        <span class="anneeSugg">${texteAnnee(p.annee)}</span>
+      </li>`).join('')
+      + (trouves.length > MAX_SUGGESTIONS ? `<li class="plus">+ ${trouves.length - MAX_SUGGESTIONS} autres : précisez la recherche</li>` : '');
+  }
+  zoneSuggestions.hidden = false;
+  champ.setAttribute('aria-expanded', 'true');
+  surlignerActif();
+}
+
+function surlignerActif() {
+  zoneSuggestions.querySelectorAll('li[role="option"]').forEach((li, i) => li.setAttribute('aria-selected', String(i === indexActif)));
+  if (indexActif >= 0) champ.setAttribute('aria-activedescendant', 'sugg-' + indexActif);
+  else champ.removeAttribute('aria-activedescendant');
+}
+
+function fermerSuggestions() {
+  zoneSuggestions.hidden = true;
+  zoneSuggestions.innerHTML = '';
+  suggestions = [];
+  indexActif = -1;
+  champ.setAttribute('aria-expanded', 'false');
+  champ.removeAttribute('aria-activedescendant');
+}
+
+// Choisir une suggestion : la carte vole jusqu'au point, puis la fiche s'ouvre
+function allerA(p) {
+  champ.value = p.titre;
+  fermerSuggestions();
+  champ.blur();
+  carte.flyTo([p.lat, p.lon], Math.max(carte.getZoom(), 10), { duration: 1.2 });
+  choisir(p);
+}
+
+champ.addEventListener('input', mettreAJourSuggestions);
+champ.addEventListener('focus', () => { if (champ.value.trim()) mettreAJourSuggestions(); });
+champ.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' && suggestions.length) { e.preventDefault(); indexActif = (indexActif + 1) % suggestions.length; surlignerActif(); }
+  else if (e.key === 'ArrowUp' && suggestions.length) { e.preventDefault(); indexActif = (indexActif - 1 + suggestions.length) % suggestions.length; surlignerActif(); }
+  else if (e.key === 'Enter' && indexActif >= 0) { e.preventDefault(); allerA(suggestions[indexActif]); }
+  else if (e.key === 'Escape') { e.stopPropagation(); if (zoneSuggestions.hidden) champ.value = ''; fermerSuggestions(); }
+});
+// pointerdown (et non click) pour choisir avant que le champ ne perde le focus
+zoneSuggestions.addEventListener('pointerdown', e => {
+  const li = e.target.closest('li[role="option"]');
+  if (li) { e.preventDefault(); allerA(suggestions[+li.dataset.i]); }
+});
+// Un clic ailleurs ferme la liste
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#recherche')) fermerSuggestions(); });
 
 // =====================================================================
 // Démarrage

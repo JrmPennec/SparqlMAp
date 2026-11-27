@@ -31,6 +31,12 @@
     <h1>Événements historiques en France</h1>
     <p>Données Wikidata interrogées en direct (SPARQL), ouvrages de la BnF au clic.</p>
     <a class="lienPage" href="index.html">← Prototype Sgvizler2</a>
+    <div id="recherche">
+      <input id="champRecherche" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Rechercher un événement…" aria-label="Rechercher un événement parmi ceux affichés"
+             role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list">
+      <ul id="suggestions" role="listbox" hidden></ul>
+    </div>
   </header>
 
   <aside id="couches" class="verre" aria-label="Couches">
