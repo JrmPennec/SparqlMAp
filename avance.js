@@ -187,7 +187,8 @@ document.getElementById('replierCouches').addEventListener('click', e => {
   const replie = panneauCouches.classList.toggle('replie');
   e.currentTarget.setAttribute('aria-expanded', String(!replie));
 });
-if (matchMedia('(max-width: 820px)').matches) panneauCouches.classList.add('replie');
+// (aussi sur un écran peu haut : téléphone en paysage)
+if (matchMedia('(max-width: 820px), (max-height: 500px)').matches) panneauCouches.classList.add('replie');
 
 // Met à jour le compteur (ou l'état de chargement) d'une couche
 function afficherEtatCouche(c, nbPeriode) {

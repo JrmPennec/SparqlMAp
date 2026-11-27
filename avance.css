@@ -152,3 +152,29 @@ header p { margin: 4px 0 6px; font-size: .78rem; color: var(--ivoire-doux); }
   #histo { height: 82px; }
   .leaflet-top.leaflet-right { top: 140px; }
 }
+
+/* ---------- Écrans peu hauts (téléphone en paysage) ----------
+   La frise se réduit, les raccourcis défilent sur une seule ligne et le
+   panneau des couches est replié, pour laisser la carte visible. */
+@media (max-height: 500px) {
+  header { left: 8px; right: auto; top: 8px; max-width: 340px; padding: 8px 12px; }
+  header h1 { font-size: .95rem; }
+  header p { display: none; }
+  #recherche { margin-top: 6px; }
+  #champRecherche { padding-top: 6px; padding-bottom: 6px; }
+  #couches { left: 8px; right: auto; top: 112px; bottom: auto; width: auto; max-width: 300px; max-height: calc(100vh - 230px); overflow-y: auto; padding: 4px; }
+  #replierCouches { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--ivoire); padding: 4px 8px; cursor: pointer; }
+  #replierCouches::after { content: " ▾"; color: var(--ambre); }
+  #couches.replie #listeCouches, #couches.replie #total { display: none; }
+  #couches.replie #replierCouches::after { content: " ▸"; }
+  .couche { padding: 5px 8px 5px 12px; }
+  #fiche { left: auto; right: 52px; top: 8px; bottom: auto; width: 320px; max-height: calc(100vh - 130px); }   /* à gauche des boutons de zoom */
+  #frise { left: 8px; right: 8px; bottom: 8px; padding: 6px 10px 4px; }
+  .ligne { gap: 8px; flex-wrap: nowrap; }
+  #periodeTexte { min-width: 0; font-size: .95rem; flex: none; }
+  #lecture { order: 2; margin-left: 0; }
+  .periodes { order: 1; flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; width: auto; scrollbar-width: none; }
+  .periodes::-webkit-scrollbar { display: none; }
+  #histo { height: 58px; margin-top: 4px; }
+  .leaflet-top.leaflet-right { top: 0; }
+}
