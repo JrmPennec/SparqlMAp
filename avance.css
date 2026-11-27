@@ -11,15 +11,14 @@ html, body { height: 100%; margin: 0; }
 body { background: var(--nuit); color: var(--ivoire); font-family: Inter, system-ui, sans-serif; overflow: hidden; }
 button { font: inherit; }
 
-/* ---------- Carte : OpenStreetMap recoloré en bleu nuit ---------- */
+/* ---------- Carte : fond vectoriel OpenFreeMap, style fond/style.json ---------- */
 #carte { position: fixed; inset: 0; background: var(--nuit); }
-/* Teinte légère vers le bleu nuit de la palette */
-#carte .leaflet-tile-pane { filter: sepia(.35) hue-rotate(170deg) saturate(1.6) brightness(.95); }
-/* Terre plus foncée que la mer (filtre SVG défini dans avance.html) */
-.fond-base { filter: url(#echangerTerreMer); }
 .leaflet-container { font-family: Inter, sans-serif; background: var(--nuit); }
 .leaflet-control-attribution { background: rgba(16,23,30,.7) !important; color: var(--ivoire-doux) !important; }
 .leaflet-control-attribution a { color: var(--ambre) !important; }
+/* Crédits de la carte juste au-dessus de la frise (--haut-frise calculé par avance.js) */
+.leaflet-bottom { bottom: var(--haut-frise, 0px); }
+.leaflet-control-attribution { font-size: 10px; max-width: calc(100vw - 20px); }
 .leaflet-bar a { background: var(--verre) !important; color: var(--ivoire) !important; border-color: var(--verre-bord) !important; }
 .leaflet-tooltip { background: var(--verre); color: var(--ivoire); border: 1px solid var(--verre-bord); font-size: 12px; box-shadow: none; }
 .leaflet-tooltip-top:before { border-top-color: var(--verre-bord); }

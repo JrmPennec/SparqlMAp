@@ -162,17 +162,13 @@ appliquerZone(ZONE);
 // Sur un autre écran (rotation du téléphone, fenêtre redimensionnée), on recalcule le dézoom maximal
 window.addEventListener('resize', () => appliquerZone(zoneActive, false));
 L.control.zoom({ position: 'topright' }).addTo(carte);
-// Fond de carte : « gris foncé » d'Esri (sans clé). Il n'a ni relief ni végétation,
-// donc le fond reste uni à tous les niveaux de zoom ; frontières, côtes, routes
-// et limites administratives restent visibles. Une seconde couche ajoute les noms.
-const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
-L.tileLayer(ESRI + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-  maxZoom: 18, maxNativeZoom: 16,
-  className: 'fond-base',   // filtre CSS qui échange les tons de la terre et de la mer
-  attribution: 'Fond Esri, HERE, Garmin, © contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Données <a href="https://www.wikidata.org">Wikidata</a>, <a href="https://data.bnf.fr">BnF</a>',
-}).addTo(carte);
-L.tileLayer(ESRI + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-  maxZoom: 18, maxNativeZoom: 16,
+// Fond de carte : tuiles vectorielles OpenFreeMap (gratuites, sans clé), dessinées par
+// MapLibre GL avec notre propre style (fond/style.json) aux couleurs des panneaux :
+// mêmes couleurs à tous les zooms, pas de relief ni de végétation, noms en français.
+L.maplibreGL({
+  style: 'fond/style.json',
+  // Crédits affichés en bas à droite (remplacent ceux fournis par les tuiles, en anglais)
+  attributionControl: { customAttribution: '© <a href="https://openfreemap.org">OpenFreeMap</a> · © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> · Données © les contributeurs d\'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Événements <a href="https://www.wikidata.org">Wikidata</a>, <a href="https://data.bnf.fr">BnF</a>' },
 }).addTo(carte);
 
 // Anneau ambre autour du point sélectionné
@@ -213,15 +209,18 @@ document.getElementById('replierCouches').addEventListener('click', e => {
 // (aussi sur un écran peu haut : téléphone en paysage)
 if (matchMedia('(max-width: 820px), (max-height: 500px)').matches) panneauCouches.classList.add('replie');
 
-// Sur petit écran, le panneau des couches et les boutons de zoom se placent juste
+// Le panneau des couches et les boutons de zoom (sur petit écran) se placent juste
 // sous l'en-tête, dont la hauteur varie (titre sur une ou deux lignes, etc.)
-function placerSousEntete() {
+function placerAutourDesPanneaux() {
   const entete = document.querySelector('header');
   document.documentElement.style.setProperty('--bas-entete', (entete.offsetTop + entete.offsetHeight + 8) + 'px');
+  // Les crédits de la carte (en bas à droite) se placent au-dessus de la frise
+  const frise = document.getElementById('frise');
+  document.documentElement.style.setProperty('--haut-frise', (innerHeight - frise.getBoundingClientRect().top + 4) + 'px');
 }
-placerSousEntete();
-document.fonts.ready.then(placerSousEntete);   // les polices du titre peuvent changer sa hauteur
-window.addEventListener('resize', placerSousEntete);
+placerAutourDesPanneaux();
+document.fonts.ready.then(placerAutourDesPanneaux);   // les polices du titre peuvent changer sa hauteur
+window.addEventListener('resize', placerAutourDesPanneaux);
 
 // Met à jour le compteur (ou l'état de chargement) d'une couche
 function afficherEtatCouche(c, nbPeriode) {
