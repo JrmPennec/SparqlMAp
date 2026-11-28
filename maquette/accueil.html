@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maquette : page d'accueil</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Playfair+Display:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+  <style>
+    :root {
+      --nuit: #10171E; --ardoise: #1A2530; --ivoire: #EAE5D9; --ivoire-doux: rgba(234,229,217,.66);
+      --ambre: #F2C55C; --or: #D4AF37; --verre: rgba(26,37,48,.72); --verre-bord: rgba(234,229,217,.14);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(ellipse at 50% -10%, #1f2d3b 0%, var(--nuit) 60%) fixed; background-color: var(--nuit);
+      color: var(--ivoire); font-family: Inter, system-ui, sans-serif; line-height: 1.6; }
+    .badge-maquette { position: fixed; top: 12px; right: 12px; z-index: 10; font-size: .72rem; color: var(--ambre); border: 1px solid rgba(242,197,92,.45);
+      background: rgba(16,23,30,.8); padding: 2px 10px; border-radius: 999px; }
+    main { max-width: 1080px; margin: 0 auto; padding: 56px 20px 40px; }
+
+    /* En-tête */
+    .entete { text-align: center; margin-bottom: 40px; }
+    .surtitre { font-size: .78rem; letter-spacing: .18em; text-transform: uppercase; color: var(--ambre); }
+    h1 { font-family: Cinzel, serif; font-weight: 700; font-size: clamp(1.7rem, 4vw, 2.6rem); letter-spacing: .04em; margin: 10px 0 12px; }
+    .accroche { max-width: 680px; margin: 0 auto; color: var(--ivoire-doux); font-size: 1.02rem; }
+
+    /* Les deux versions */
+    .versions { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 56px; }
+    .carte-version { display: flex; flex-direction: column; text-decoration: none; color: inherit; background: var(--verre);
+      border: 1px solid var(--verre-bord); border-radius: 16px; overflow: hidden; backdrop-filter: blur(12px);
+      box-shadow: 0 12px 40px rgba(0,0,0,.35); transition: transform .15s, border-color .15s; }
+    .carte-version:hover, .carte-version:focus-visible { transform: translateY(-3px); border-color: var(--ambre); outline: none; }
+    .carte-version img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; display: block; border-bottom: 1px solid var(--verre-bord); }
+    .carte-version .corps { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .etiquette { align-self: flex-start; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; padding: 2px 10px; border-radius: 999px;
+      border: 1px solid var(--verre-bord); color: var(--ivoire-doux); }
+    .finale .etiquette { color: var(--nuit); background: var(--ambre); border-color: var(--ambre); font-weight: 600; }
+    .carte-version h2 { font-family: "Playfair Display", serif; font-size: 1.4rem; margin: 2px 0 0; }
+    .carte-version p { margin: 0; color: var(--ivoire-doux); font-size: .92rem; }
+    .carte-version ul { margin: 2px 0 0; padding-left: 18px; color: var(--ivoire-doux); font-size: .88rem; }
+    .lien { margin-top: auto; padding-top: 8px; color: var(--ambre); font-weight: 600; font-size: .92rem; }
+
+    /* Démarche */
+    h3 { font-family: Cinzel, serif; font-size: 1.15rem; letter-spacing: .06em; text-align: center; margin: 0 0 6px; }
+    .sous-titre { text-align: center; color: var(--ivoire-doux); margin: 0 0 26px; font-size: .92rem; }
+    .etapes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: etape; }
+    .etapes li { position: relative; background: var(--verre); border: 1px solid var(--verre-bord); border-radius: 14px; padding: 18px 18px 16px 18px; counter-increment: etape; }
+    .etapes li::before { content: counter(etape); position: absolute; top: -12px; left: 16px; width: 26px; height: 26px; border-radius: 50%;
+      background: var(--ambre); color: var(--nuit); font-weight: 700; font-size: .8rem; display: flex; align-items: center; justify-content: center; }
+    .etapes h4 { margin: 6px 0 6px; font-size: .98rem; font-family: "Playfair Display", serif; }
+    .etapes p { margin: 0; font-size: .86rem; color: var(--ivoire-doux); }
+    code { font-size: .82em; background: rgba(0,0,0,.3); padding: 1px 5px; border-radius: 4px; color: var(--ivoire); }
+
+    .methode { margin-top: 40px; background: var(--verre); border: 1px solid var(--verre-bord); border-left: 3px solid var(--ambre);
+      border-radius: 14px; padding: 18px 22px; }
+    .methode h3 { text-align: left; margin-bottom: 8px; }
+    .methode p { margin: 0; font-size: .9rem; color: var(--ivoire-doux); }
+    .methode strong { color: var(--ivoire); }
+    footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--verre-bord); color: var(--ivoire-doux); font-size: .8rem; text-align: center; }
+    footer a { color: var(--ambre); }
+
+    @media (max-width: 820px) {
+      .versions { grid-template-columns: 1fr; }
+      .etapes { grid-template-columns: 1fr; }
+      main { padding-top: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <span class="badge-maquette">Maquette · texte provisoire</span>
+  <main>
+    <section class="entete">
+      <div class="surtitre">Projet SPARQL et cartographie</div>
+      <h1>Événements historiques en France</h1>
+      <p class="accroche">Des batailles, traités, révoltes ou catastrophes, interrogés en direct dans Wikidata et la BnF,
+        puis placés sur une carte et une frise chronologique.</p>
+    </section>
+
+    <section class="versions" aria-label="Les deux versions">
+      <a class="carte-version" href="../prototype.html">
+        <img src="../captures/apercu-prototype.webp" alt="Aperçu du prototype Sgvizler2 : une carte avec des groupes de points">
+        <div class="corps">
+          <span class="etiquette">Prototype</span>
+          <h2>Version Sgvizler2</h2>
+          <p>Première étape, sur le modèle de l'exemple du cours : une requête SPARQL, une carte.</p>
+          <ul><li>6 couches à afficher une par une</li><li>Requête visible sous la carte</li></ul>
+          <span class="lien">Ouvrir le prototype →</span>
+        </div>
+      </a>
+      <a class="carte-version finale" href="../avance.html">
+        <img src="../captures/fond-sombre-zoom6.webp" alt="Aperçu de la version finale : carte sombre, couches et frise chronologique">
+        <div class="corps">
+          <span class="etiquette">Version finale</span>
+          <h2>Carte et frise chronologique</h2>
+          <p>Les 6 couches ensemble, filtrées par période, avec une fiche par événement.</p>
+          <ul><li>Frise, lecture, recherche</li><li>Résumé Wikipédia et ouvrages de la BnF</li><li>Les requêtes envoyées, visibles et copiables</li></ul>
+          <span class="lien">Ouvrir la version finale →</span>
+        </div>
+      </a>
+    </section>
+
+    <section aria-labelledby="titre-demarche">
+      <h3 id="titre-demarche">La démarche</h3>
+      <p class="sous-titre">Du graphe de connaissances à la carte, en six étapes</p>
+      <ol class="etapes">
+        <li>
+          <h4>Choisir le sujet et les sources</h4>
+          <p>Les événements historiques en France, puisés dans <strong>Wikidata</strong> (types, dates, lieux, images, liens Wikipédia)
+            et complétés par la <strong>BnF</strong> (data.bnf.fr) pour les ouvrages qui en parlent.</p>
+        </li>
+        <li>
+          <h4>Écrire les requêtes SPARQL</h4>
+          <p>Six couches (événements militaires, violences politiques, diplomatie, catastrophes, mouvements sociaux, révoltes) :
+            chaque requête cherche un type d'événement et ses sous-types (<code>wdt:P31/wdt:P279*</code>).</p>
+        </li>
+        <li>
+          <h4>Passer de l'événement au lieu</h4>
+          <p>Un événement a rarement ses propres coordonnées : la requête suit le graphe
+            <em>événement → lieu → coordonnées</em> (<code>P276</code> puis <code>P625</code>), en gardant les lieux situés en France.</p>
+        </li>
+        <li>
+          <h4>Filtrer pour garder des données utiles</h4>
+          <p>France métropolitaine, une date, au moins un article Wikipédia (français ou anglais), un seul point par événement.
+            Résultat : 1 564 événements.</p>
+        </li>
+        <li>
+          <h4>Relier deux bases</h4>
+          <p>Quand Wikidata donne l'identifiant BnF d'un événement (<code>P268</code>), on interroge data.bnf.fr avec cet identifiant
+            pour lister les ouvrages qui le prennent pour sujet : c'est le principe du web de données liées.</p>
+        </li>
+        <li>
+          <h4>Visualiser</h4>
+          <p>D'abord avec <strong>Sgvizler2</strong>, comme dans l'exemple du cours, puis une version complète avec Leaflet :
+            frise par siècle, recherche, fiches, et le panneau qui montre chaque requête réellement envoyée.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="methode" aria-labelledby="titre-methode">
+      <h3 id="titre-methode">Méthode de travail et IA</h3>
+      <p>Le code de ce projet (pages, styles, scripts) a été <strong>généré avec une IA générative</strong>, à partir de consignes rédigées
+        et ajustées au fil du travail. Les <strong>requêtes SPARQL ont été vérifiées</strong> : relues ligne par ligne, puis testées sur
+        Wikidata et data.bnf.fr en contrôlant les résultats obtenus. Le projet s'est construit <strong>par itérations</strong> :
+        chaque étape (requêtes, prototype, version finale, corrections) a été proposée, testée, puis validée ou reprise avant de
+        passer à la suivante.</p>
+    </section>
+
+    <footer>
+      Données : <a href="https://www.wikidata.org">Wikidata</a> (CC0), <a href="https://data.bnf.fr">data.bnf.fr</a> (Licence ouverte) ·
+      Fond de carte : OpenFreeMap, OpenMapTiles, contributeurs d'OpenStreetMap ·
+      Les requêtes sont expliquées ligne par ligne dans <a href="../requetes/README.md">requetes/README.md</a>.
+    </footer>
+  </main>
+</body>
+</html>

@@ -4,53 +4,126 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Événements historiques en France</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="description" content="Cartographier le web de données : plus de 1 500 événements historiques en France, interrogés en direct dans Wikidata et à la BnF.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Playfair+Display:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="accueil.css">
 </head>
 <body>
-  <header>
-    <h1>Événements historiques en France</h1>
-    <p>
-      Prototype : chaque couche est une requête SPARQL envoyée en direct à
-      <a href="https://query-next.wikidata.org" target="_blank" rel="noopener">Wikidata</a>,
-      puis projetée sur une carte avec
-      <a href="https://bordercloud.github.io/sgvizler2/" target="_blank" rel="noopener">Sgvizler2</a>.
-      Cliquez sur un point pour ouvrir sa fiche.
-    </p>
-    <p><a href="avance.html">Version avancée : toutes les couches, frise chronologique et ouvrages BnF →</a></p>
-  </header>
+  <main>
+    <header class="entete">
+      <div class="surtitre">Projet SPARQL et cartographie</div>
+      <h1>Événements historiques en France</h1>
+      <p class="accroche">Objectif : Cartographier le web de données : plus de 1 500 événements, de l'Antiquité à aujourd'hui,
+        interrogés en direct dans Wikidata et à la BnF.</p>
+    </header>
 
-  <nav id="couches" aria-label="Couches">
-    <button type="button" data-fichier="requetes/01_evenements_militaires.rq" class="actif">Événements militaires</button>
-    <button type="button" data-fichier="requetes/02_violences_politiques.rq">Violences politiques</button>
-    <button type="button" data-fichier="requetes/03_diplomatie.rq">Diplomatie</button>
-    <button type="button" data-fichier="requetes/04_catastrophes.rq">Catastrophes</button>
-    <button type="button" data-fichier="requetes/05_mouvements_sociaux.rq">Mouvements sociaux</button>
-    <button type="button" data-fichier="requetes/06_revoltes.rq">Révoltes et révolutions</button>
-  </nav>
+    <section class="versions" aria-label="Les deux versions">
+      <a class="carte-version" href="prototype.html">
+        <img src="captures/apercu-prototype.webp" alt="Aperçu du prototype Sgvizler2 : une carte avec des groupes de points">
+        <div class="corps">
+          <span class="etiquette">Prototype</span>
+          <h2>Version Sgvizler2</h2>
+          <p>Première étape, sur le modèle de l'exemple du cours : une requête SPARQL, une carte.</p>
+          <ul><li>6 couches à afficher une par une</li><li>Requête visible sous la carte</li></ul>
+          <span class="lien">Ouvrir le prototype →</span>
+        </div>
+      </a>
+      <a class="carte-version finale" href="avance.html">
+        <img src="captures/fond-sombre-zoom6.webp" alt="Aperçu de la version finale : carte sombre, couches et frise chronologique">
+        <div class="corps">
+          <span class="etiquette">Version finale</span>
+          <h2>Carte et frise chronologique</h2>
+          <p>Les 6 couches ensemble, filtrées par période, avec une fiche par événement.</p>
+          <ul><li>Frise, lecture, recherche</li><li>Résumé Wikipédia et ouvrages de la BnF</li><li>Les requêtes envoyées, visibles et copiables</li></ul>
+          <span class="lien">Ouvrir la version finale →</span>
+        </div>
+      </a>
+    </section>
 
-  <p id="statut" role="status"></p>
+    <section aria-labelledby="titre-demarche">
+      <h2 class="titre-section" id="titre-demarche">Description de la démarche</h2>
+      <ol class="etapes">
+        <li>
+          <h3>Choisir le périmètre et le sujet</h3>
+          <p>Le TP demandait de récupérer des données du web de données et de les projeter sur une carte. Pour commencer à petite
+            échelle et valider un prototype, j'ai limité le périmètre à la France, avec la condition SPARQL <code>?e wdt:P17 wd:Q142</code>
+            (« pays : France »). J'ai ensuite étudié les catégories intéressantes : une requête comptait, parmi les éléments situés en
+            France qui ont des coordonnées (<code>wdt:P625</code>), les types les plus fréquents (<code>wdt:P31</code>). J'ai retenu les
+            événements historiques : ils sont nombreux, bien identifiés, et se prêtent à la fois à une carte et à une frise. Les
+            événements viennent de Wikidata, les ouvrages qui en parlent de la BnF (data.bnf.fr).</p>
+        </li>
+        <li>
+          <h3>Trouver le bon chemin dans le graphe</h3>
+          <p>Un événement a rarement ses propres coordonnées. La requête suit donc le chemin événement → lieu (<code>P276</code>) →
+            coordonnées (<code>P625</code>), en ne gardant que les lieux situés en France. Les types d'événements sont regroupés en six
+            couches grâce au chemin « instance de / sous-classe de » (<code>P31/P279*</code>).</p>
+        </li>
+        <li>
+          <h3>Filtrer pour garder des données utiles</h3>
+          <p>Je ne garde que les événements datés, situés en France métropolitaine, qui ont au moins un article Wikipédia en français
+            ou en anglais, avec un seul point par événement. On passe ainsi de près de 2 000 résultats bruts à 1 564 événements
+            documentés.</p>
+        </li>
+        <li>
+          <h3>Relier deux bases de données</h3>
+          <p>Quand Wikidata connaît l'identifiant BnF d'un événement (<code>P268</code>), la page construit son adresse data.bnf.fr et
+            interroge la BnF pour lister les ouvrages qui en parlent. C'est le principe des données liées : un identifiant commun
+            fait le pont entre deux bases.</p>
+        </li>
+        <li>
+          <h3>Un premier prototype avec Sgvizler2</h3>
+          <p>La bibliothèque proposée par le TP affiche le résultat d'une requête SPARQL sur une carte, sans écrire de code. Elle a
+            permis de valider les requêtes, mais n'affiche qu'une couche à la fois, sans notion de temps.</p>
+        </li>
+        <li>
+          <h3>Une version finale plus complète</h3>
+          <p>Avec Leaflet, la page envoie elle-même les requêtes et ajoute : les six couches superposées, une frise par siècle avec
+            lecture animée, une recherche limitée aux filtres, une fiche avec image, résumé Wikipédia et ouvrages BnF, et un panneau
+            qui montre chaque requête SPARQL envoyée. Le fond de carte est dessiné avec MapLibre et OpenFreeMap, sans clé d'API.</p>
+        </li>
+      </ol>
+    </section>
 
-  <!-- Le conteneur Sgvizler2 : point d'accès, type de carte et options.
-       La requête (data-sgvizler-query) est chargée depuis le dossier requetes/
-       par carte.js, pour n'avoir qu'une seule version de chaque requête. -->
-  <div id="carte"
-       data-sgvizler-endpoint="https://query-next.wikidata.org/sparql"
-       data-sgvizler-endpoint-method="POST"
-       data-sgvizler-chart="leaflet.visualization.Map"
-       data-sgvizler-chart-options="tileLayerTemplate=https://tile.openstreetmap.org/{z}/{x}/{y}.png|tileLayerTileSize=256|tileLayerZoomOffset=0|tileLayerAttribution=© les contributeurs d’OpenStreetMap|tileLayerAttributionLink=https://www.openstreetmap.org/copyright"></div>
+    <section class="encadre ia" aria-labelledby="titre-ia">
+      <h2 class="titre-section" id="titre-ia">Mobilisation de l'IA dans la démarche</h2>
+      <p>J'ai conçu et piloté ce projet : le choix du sujet et des sources, les filtres sur les données, le design et les
+        fonctionnalités. Pour l'écriture du code (pages, styles, JavaScript et requêtes SPARQL), je me suis appuyé sur Claude Code,
+        à qui je donnais mes consignes. Les requêtes ont été vérifiées : relues ligne par ligne pour les valider, puis testées sur
+        les points d'accès de Wikidata et de la BnF, en contrôlant le nombre et la pertinence des résultats. Le projet s'est
+        construit par itérations : à chaque étape, une maquette ou une version, que je testais moi-même en plus des tests
+        automatiques de l'assistant, avant de demander des corrections ou la fonctionnalité suivante.</p>
+    </section>
 
-  <details>
-    <summary>Voir la requête SPARQL de cette couche</summary>
-    <pre id="requete"></pre>
-  </details>
+    <div class="deux-colonnes">
+      <section class="encadre" aria-labelledby="titre-limites">
+        <h2 class="titre-section" id="titre-limites">Limites identifiées</h2>
+        <ul>
+          <li>Les données de Wikidata sont inégales : certains événements n'ont pour lieu que « la France » entière, et quelques
+            coordonnées sont fausses (la bataille des Ardennes de 1914 apparaît en Belgique).</li>
+          <li>Seule une partie des événements a un identifiant BnF, et data.bnf.fr répond parfois lentement.</li>
+          <li>Les années avant notre ère sont décalées d'un an, car il n'y a pas d'année zéro dans Wikidata.</li>
+        </ul>
+      </section>
+      <section class="encadre" aria-labelledby="titre-technologies">
+        <h2 class="titre-section" id="titre-technologies">Technologies utilisées</h2>
+        <ul>
+          <li><strong>Requêtes :</strong> SPARQL ;</li>
+          <li><strong>Données :</strong> Wikidata (point d'accès QLever), data.bnf.fr, API de Wikipédia pour les résumés ;</li>
+          <li><strong>Cartographie :</strong> Sgvizler2 pour le prototype, Leaflet pour la version finale ;</li>
+          <li><strong>Fond de carte :</strong> MapLibre, OpenFreeMap ;</li>
+          <li><strong>Page web :</strong> HTML, CSS, JavaScript, sans framework ;</li>
+          <li><strong>Suivi du projet :</strong> Git et GitHub, une branche par étape fusionnée par merge ou pull request.</li>
+        </ul>
+      </section>
+    </div>
 
-  <footer>
-    Données : Wikidata (CC0). Fond de carte : OpenStreetMap.
-    Projet de cours sur SPARQL et les bases de données graphes.
-  </footer>
-
-  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/sgvizler2@1.7.6/build/browser/sgvizler2.js"></script>
-  <script src="carte.js"></script>
+    <footer>
+      Données : <a href="https://www.wikidata.org">Wikidata</a> (CC0), <a href="https://data.bnf.fr">data.bnf.fr</a> (Licence ouverte) ·
+      Fond de carte : OpenFreeMap, OpenMapTiles, contributeurs d'OpenStreetMap ·
+      Les requêtes sont expliquées ligne par ligne dans <a href="requetes/README.md">requetes/README.md</a>.
+    </footer>
+  </main>
 </body>
 </html>
