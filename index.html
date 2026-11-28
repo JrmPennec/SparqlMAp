@@ -21,13 +21,13 @@
 
     <section class="versions" aria-label="Les deux versions">
       <a class="carte-version" href="prototype.html">
-        <img src="captures/apercu-prototype.webp" alt="Aperçu du prototype Sgvizler2 : une carte avec des groupes de points">
+        <img src="captures/apercu-prototype.webp" alt="Aperçu de la version attendue TP (Sgvizler2) : une carte avec des groupes de points">
         <div class="corps">
-          <span class="etiquette">Prototype</span>
+          <span class="etiquette">Version attendue TP</span>
           <h2>Version Sgvizler2</h2>
           <p>Première étape, sur le modèle de l'exemple du cours : une requête SPARQL, une carte.</p>
           <ul><li>6 couches à afficher une par une</li><li>Requête visible sous la carte</li></ul>
-          <span class="lien">Ouvrir le prototype →</span>
+          <span class="lien">Ouvrir la version attendue TP →</span>
         </div>
       </a>
       <a class="carte-version finale" href="avance.html">
@@ -44,56 +44,47 @@
 
     <section aria-labelledby="titre-demarche">
       <h2 class="titre-section" id="titre-demarche">Description de la démarche</h2>
-      <ol class="etapes">
+      <ol class="parties">
         <li>
-          <h3>Choisir le périmètre et le sujet</h3>
-          <p>Le TP demandait de récupérer des données du web de données et de les projeter sur une carte. Pour commencer à petite
-            échelle et valider un prototype, j'ai limité le périmètre à la France, avec la condition SPARQL <code>?e wdt:P17 wd:Q142</code>
-            (« pays : France »). J'ai ensuite étudié les catégories intéressantes : une requête comptait, parmi les éléments situés en
-            France qui ont des coordonnées (<code>wdt:P625</code>), les types les plus fréquents (<code>wdt:P31</code>). J'ai retenu les
-            événements historiques : ils sont nombreux, bien identifiés, et se prêtent à la fois à une carte et à une frise. Les
-            événements viennent de Wikidata, les ouvrages qui en parlent de la BnF (data.bnf.fr).</p>
+          <h3>La version attendue par le TP : construire les requêtes SPARQL</h3>
+          <p>Le TP demandait de récupérer des données du web de données et de les projeter sur une carte avec Sgvizler2. Ici, le
+            travail porte sur les requêtes SPARQL :</p>
+          <ul>
+            <li><strong>Le sujet :</strong> les événements historiques en France (<code>?e wdt:P17 wd:Q142</code>), choisis après
+              avoir compté les types les plus fréquents parmi les éléments situés en France.</li>
+            <li><strong>Le chemin dans le graphe :</strong> événement → lieu (<code>P276</code>) → coordonnées (<code>P625</code>),
+              avec six couches d'événements grâce à <code>P31/P279*</code>.</li>
+            <li><strong>Les filtres :</strong> une date, un cadre autour de la France métropolitaine et au moins un article
+              Wikipédia, avec une seule ligne par événement.</li>
+            <li><strong>Le lien avec la BnF :</strong> l'identifiant BnF (<code>P268</code>) mène à data.bnf.fr, où une seconde
+              requête liste les ouvrages sur l'événement.</li>
+            <li><strong>L'affichage :</strong> Sgvizler2 dessine le résultat d'une requête sur la carte, une couche à la fois.</li>
+          </ul>
         </li>
         <li>
-          <h3>Trouver le bon chemin dans le graphe</h3>
-          <p>Un événement a rarement ses propres coordonnées. La requête suit donc le chemin événement → lieu (<code>P276</code>) →
-            coordonnées (<code>P625</code>), en ne gardant que les lieux situés en France. Les types d'événements sont regroupés en six
-            couches grâce au chemin « instance de / sous-classe de » (<code>P31/P279*</code>).</p>
-        </li>
-        <li>
-          <h3>Filtrer pour garder des données utiles</h3>
-          <p>Je ne garde que les événements datés, situés en France métropolitaine, qui ont au moins un article Wikipédia en français
-            ou en anglais, avec un seul point par événement. On passe ainsi de près de 2 000 résultats bruts à 1 564 événements
-            documentés.</p>
-        </li>
-        <li>
-          <h3>Relier deux bases de données</h3>
-          <p>Quand Wikidata connaît l'identifiant BnF d'un événement (<code>P268</code>), la page construit son adresse data.bnf.fr et
-            interroge la BnF pour lister les ouvrages qui en parlent. C'est le principe des données liées : un identifiant commun
-            fait le pont entre deux bases.</p>
-        </li>
-        <li>
-          <h3>Un premier prototype avec Sgvizler2</h3>
-          <p>La bibliothèque proposée par le TP affiche le résultat d'une requête SPARQL sur une carte, sans écrire de code. Elle a
-            permis de valider les requêtes, mais n'affiche qu'une couche à la fois, sans notion de temps.</p>
-        </li>
-        <li>
-          <h3>Une version finale plus complète</h3>
-          <p>Avec Leaflet, la page envoie elle-même les requêtes et ajoute : les six couches superposées, une frise par siècle avec
-            lecture animée, une recherche limitée aux filtres, une fiche avec image, résumé Wikipédia et ouvrages BnF, et un panneau
-            qui montre chaque requête SPARQL envoyée. Le fond de carte est dessiné avec MapLibre et OpenFreeMap, sans clé d'API.</p>
+          <h3>Une expérimentation : pousser le concept avec Claude Code</h3>
+          <p>Dans un second temps, j'ai voulu voir jusqu'où on pouvait pousser le concept avec Claude Code. J'ai défini les
+            fonctionnalités, le design et les corrections, Claude Code a écrit le code, et chaque version a été testée avant la
+            suivante. La version finale ajoute les six couches superposées, une frise par siècle, une recherche, une fiche par
+            événement et un fond de carte personnalisé. Côté SPARQL, voici ce qui a changé :</p>
+          <ul>
+            <li><strong>Des colonnes en plus :</strong> les requêtes renvoient aussi l'année, l'identifiant Wikidata et
+              l'identifiant BnF. Sgvizler2 les ignore, mais la frise, la recherche et la fiche les utilisent. Les mêmes fichiers
+              <code>.rq</code> servent aux deux versions.</li>
+            <li><strong>Des requêtes envoyées par la page elle-même :</strong> la page envoie les six requêtes en parallèle et lit
+              directement les résultats, sans passer par Sgvizler2.</li>
+            <li><strong>La BnF interrogée en direct :</strong> à l'ouverture d'une fiche, la page reprend la requête des ouvrages,
+              remplace l'adresse d'exemple par celle de l'événement et l'envoie à data.bnf.fr. Une requête <code>COUNT</code>
+              donne le total, et un <code>LIMIT 8</code> évite de télécharger des milliers de titres (2 749 pour la Révolution
+              française).</li>
+            <li><strong>Des points mieux placés :</strong> quand un événement a plusieurs lieux, la requête ne garde que ceux
+              situés en France (<code>?lieu wdt:P17 wd:Q142</code>), et <code>MIN</code> remplace <code>SAMPLE</code> pour que
+              le point ne change pas d'un chargement à l'autre. On passe de 1 574 à 1 564 événements.</li>
+            <li><strong>Les requêtes rendues visibles :</strong> un panneau montre chaque requête réellement envoyée, avec son
+              temps de réponse et son nombre de résultats, et permet de l'ouvrir dans l'éditeur de Wikidata ou de la BnF.</li>
+          </ul>
         </li>
       </ol>
-    </section>
-
-    <section class="encadre ia" aria-labelledby="titre-ia">
-      <h2 class="titre-section" id="titre-ia">Mobilisation de l'IA dans la démarche</h2>
-      <p>J'ai conçu et piloté ce projet : le choix du sujet et des sources, les filtres sur les données, le design et les
-        fonctionnalités. Pour l'écriture du code (pages, styles, JavaScript et requêtes SPARQL), je me suis appuyé sur Claude Code,
-        à qui je donnais mes consignes. Les requêtes ont été vérifiées : relues ligne par ligne pour les valider, puis testées sur
-        les points d'accès de Wikidata et de la BnF, en contrôlant le nombre et la pertinence des résultats. Le projet s'est
-        construit par itérations : à chaque étape, une maquette ou une version, que je testais moi-même en plus des tests
-        automatiques de l'assistant, avant de demander des corrections ou la fonctionnalité suivante.</p>
     </section>
 
     <div class="deux-colonnes">
@@ -111,10 +102,11 @@
         <ul>
           <li><strong>Requêtes :</strong> SPARQL ;</li>
           <li><strong>Données :</strong> Wikidata (point d'accès QLever), data.bnf.fr, API de Wikipédia pour les résumés ;</li>
-          <li><strong>Cartographie :</strong> Sgvizler2 pour le prototype, Leaflet pour la version finale ;</li>
+          <li><strong>Cartographie :</strong> Sgvizler2 pour la version attendue TP, Leaflet pour la version finale ;</li>
           <li><strong>Fond de carte :</strong> MapLibre, OpenFreeMap ;</li>
           <li><strong>Page web :</strong> HTML, CSS, JavaScript, sans framework ;</li>
-          <li><strong>Suivi du projet :</strong> Git et GitHub, une branche par étape fusionnée par merge ou pull request.</li>
+          <li><strong>Suivi du projet :</strong> Git et GitHub, une branche par étape fusionnée par merge ou pull request ;</li>
+          <li><strong>IA et agentique :</strong> Claude, Claude Code.</li>
         </ul>
       </section>
     </div>
