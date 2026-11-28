@@ -3,7 +3,7 @@
 //
 // Principe :
 //  1. on lit les 6 requêtes SPARQL du dossier requetes/ (les mêmes fichiers
-//     que le prototype Sgvizler2) ;
+//     que la version attendue TP, avec Sgvizler2) ;
 //  2. on les envoie en direct à Wikidata ;
 //  3. on place chaque résultat sur la carte (Leaflet) et dans la frise ;
 //  4. au clic sur un point, on affiche une fiche et on interroge la BnF
